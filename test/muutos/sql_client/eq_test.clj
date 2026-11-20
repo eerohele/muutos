@@ -19,7 +19,8 @@
            (java.lang AutoCloseable)
            (java.net InetAddress)
            (java.time Duration Instant LocalDate LocalDateTime LocalTime OffsetTime Period)
-           (java.util Random)
+           (java.util ArrayList Random)
+           (java.util.concurrent ArrayBlockingQueue BlockingQueue)
            (muutos.type Box Circle Document Inet Lexeme Line LineSegment LogSequenceNumber Path Point Polygon Range)))
 
 (set! *warn-on-reflection* true)
