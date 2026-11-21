@@ -11,4 +11,4 @@
     (throw ex)
     (do
       (AutoCloseable/.close client)
-      (anomaly! "Fatal error when reading server response; closing client to prevent protocol desynchronization" ::anomalies/fault (ex-data ex) ex))))
+      (anomaly! (ex-message ex) ::anomalies/fault (ex-data ex) ex))))
