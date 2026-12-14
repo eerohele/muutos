@@ -7,18 +7,18 @@
             [muutos.impl.decode :as decode]
             [muutos.impl.encode :as encode]
             [muutos.impl.charset :as charset]
-            [muutos.impl.client :as client]
             [muutos.impl.crypto :as crypto]
             [muutos.impl.lockable :refer [Lockable with-lock]]
             [muutos.impl.sasl :as sasl]
-            [muutos.impl.ssl :as ssl])
+            [muutos.impl.ssl :as ssl]
+            [muutos.impl.type :as type])
   (:import (clojure.lang ExceptionInfo) (java.io BufferedInputStream BufferedOutputStream ByteArrayOutputStream InputStream)
            (java.lang AutoCloseable)
            (java.net ConnectException InetSocketAddress Socket SocketException)
            (java.nio ByteBuffer)
            (javax.net.ssl SSLSocket)
            (java.time Duration)
-           (java.util.concurrent.atomic AtomicReference)
+           (java.util.concurrent.atomic AtomicLong AtomicReference)
            (java.util.concurrent.locks ReentrantLock)))
 
 (set! *warn-on-reflection* true)
@@ -32,9 +32,14 @@
    :password "postgres"
    :port 5432
    :key-fn (fn [_table-oid attr-name] attr-name)
-   :application_name "Muutos SQL Client"})
+   :application_name "Muutos SQL Client"
+   :connect-timeout (Duration/ofSeconds 10)
+   :socket-timeout (Duration/ofMillis 0)})
 
-(defprotocol ^:private Connection
+(defprotocol Connection
+  (id [this]
+    "The unique identifier of this connection.")
+
   (closed? [this]
     "Return true iff this connection is closed.")
 
@@ -58,12 +63,30 @@
   (flush [this]
     "Flush all buffered writes.")
 
+  (set-last-used! [this nanos]
+    "Set the time (in nanoseconds) this connection was last used.")
+
+  (idle [this]
+    "Return the time (in nanoseconds) this connection has been idle.")
+
   (tx-status [this]
     "Get the transaction status of this connection.")
 
   (alive? [this]
     "Return true iff this connection is alive (able to synchronize with the
-    connected PostgreSQL server)."))
+    connected PostgreSQL server).")
+
+  (options [this]
+    "The options for this connection.")
+
+  (oid [this parameter]
+    "A function that, given a parameter to a SQL statement, returns the
+    PostgreSQL OID of the parameter.")
+
+  (log [this level event-name data]
+    "A logging function")
+
+  (aux [this f]))
 
 (defn ^:private read-n-bytes ^bytes [in n]
   (let [read-bytes (InputStream/.readNBytes in n)]
@@ -81,7 +104,9 @@
 (defn ^:private disconnected? [ex]
   (identical? ::anomalies/unavailable (-> ex ex-data ::anomalies/category)))
 
-(defn ^:private make [^Socket initial-socket]
+(declare open)
+
+(defn ^:private make [^Socket initial-socket options]
   ;; Must store socket state in atom to swap it for an SSLSocket.
   (let [state (atom (io initial-socket))
         socket (fn [] (.socket ^IO @state))
@@ -95,8 +120,12 @@
                        length (.remaining bb)]
                    (BufferedOutputStream/.write os bytes offset length)
                    (.position bb (.limit bb))))
-        tx-status (AtomicReference. :idle)]
+        -last-used (AtomicLong. (System/nanoTime))
+        tx-status (AtomicReference. :idle)
+        uuid (random-uuid)]
     (reify Connection
+      (id [_] uuid)
+
       (closed? [_]
         (Socket/.isClosed (socket)))
 
@@ -159,6 +188,12 @@
       (flush [_]
         (BufferedOutputStream/.flush (output-stream)))
 
+      (set-last-used! [_ nanos]
+        (AtomicLong/.set -last-used nanos))
+
+      (idle [_]
+        (- (System/nanoTime) (AtomicLong/.get -last-used)))
+
       (tx-status [_]
         (AtomicReference/.get tx-status))
 
@@ -172,6 +207,19 @@
             (if (disconnected? ex)
               false
               (throw ex)))))
+
+      (options [_] options)
+
+      (oid [_ x]
+        ((or (:oid-fn options) type/oid) x))
+
+      (log [_ level event-name data]
+        ((or (:log options) (fn [_ _ _])) level event-name data))
+
+      (aux [_ f]
+        (let [aux-options (select-keys options [:host :port :user :password :database :trust-managers :connect-timeout])]
+          (with-open [^AutoCloseable pg (open aux-options)]
+            (f pg))))
 
       AutoCloseable
       (close [this]
@@ -215,7 +263,7 @@
 
         :notice
         (do
-          ((or notify-fn client/log prn) response)
+          ((or notify-fn prn) response)
           (recur state))
 
         :auth/clear-text-password
@@ -315,23 +363,23 @@
 
     :connect-timeout (java.time.Duration, default: \"PT10S\")
       The connect timeout for the TCP socket."
-  [& {:keys [host port connect-timeout socket-timeout]
-      :or {connect-timeout (Duration/ofSeconds 10)
-           socket-timeout (Duration/ofMillis 0)}
-      :as options}]
-  (let [socket (doto (Socket.)
+  [& {:as options}]
+  (let [{:keys [host port connect-timeout socket-timeout] :as options} (merge default-options options)
+        socket (doto (Socket.)
                  (.setKeepAlive true)
                  (.setTcpNoDelay true)
                  (.setSoTimeout (Duration/.toMillis socket-timeout)))]
     (try
       (let [address (InetSocketAddress. ^String host ^long port)]
         (.connect socket address (Duration/.toMillis connect-timeout))
-        (let [connection (make socket)
+        (let [connection (make socket options)
               session (start-session connection options)]
           (with-meta connection session)))
       (catch ConnectException ex
         (Socket/.close socket)
         (anomaly! "Connection refused" ::anomalies/unavailable {:host host :port port} ex))
+      (catch ExceptionInfo ex
+        (throw ex))
       (catch Exception ex
         (Socket/.close socket)
         (anomaly! "Error connecting to PostgreSQL server" ::anomalies/fault {:host host :port port} ex)))))

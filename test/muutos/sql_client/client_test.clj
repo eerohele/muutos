@@ -14,10 +14,10 @@
 
 (deftest ^:integration close-clients
   (with-open [pg (connect)]
-    (is (= 2 (count-clients pg)))
+    (is (= 1 (count-clients pg)))
     (with-open [_ (connect)])
     (^[long] Thread/sleep 1000)
-    (is (= 2 (count-clients pg)))))
+    (is (= 1 (count-clients pg)))))
 
 ;; FIXME: Too slow.
 #_(deftest ^:integration concurrent-connect

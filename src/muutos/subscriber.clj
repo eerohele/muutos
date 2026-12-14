@@ -3,10 +3,9 @@
   (:require [cognitect.anomalies :as-alias anomalies]
             [clojure.string :as string]
             [muutos.impl.anomaly :refer [anomaly!]]
-            [muutos.impl.client :as client]
             [muutos.impl.connection :as connection]
             [muutos.impl.hook :as hook]
-            [muutos.impl.lockable :refer [Lockable]]
+            [muutos.impl.lockable :as lockable :refer [Lockable]]
             [muutos.impl.subscriber :as impl]
             [muutos.impl.thread :as thread]
             [muutos.sql-client :as sql-client])
@@ -257,7 +256,7 @@
                                         :streaming false
                                         :replication :database}
                                        options)
-        connection (or (:connection options) (connection/open options :application_name "Muutos Subscriber"))
+        connection (connection/open (assoc options :application_name "Muutos Subscriber"))
         reentrant-lock (ReentrantLock.)
         closed? (AtomicReference. false)
         lsn-flush-state (atom {:unflushed-lsn nil :flushed-lsn start-lsn})
@@ -286,9 +285,7 @@
                   ;; having been processed, send the exit signal.
                   (deliver exit-signal ex))))))
 
-        sql-client (or (:sql-client options)
-                     (sql-client/connect
-                       (dissoc options :key-fn :replication)))
+        sql-client (sql-client/connect (dissoc options :key-fn :replication))
 
         ^FutureTask task
         (FutureTask.
@@ -319,30 +316,22 @@
 
         -id (random-uuid)
 
-        client
+        connection
         (reify
-          client/Client
+          connection/Connection
           (id [_] -id)
-
-          (options [_] options)
-
-          (aux [_] nil)
-
-          (log [_ level event-name data]
-            (log level event-name data))
-
-          (connection [_] connection)
-
-          (enqueue [_ message]
-            (connection/enqueue connection message))
-
-          (flush [_]
-            (connection/flush connection))
-
-          (recv [_] (.take recvq))
-
-          (oid [_ _]
-            (anomaly! "Not supported" ::anomalies/unsupported))
+          (aux [_ _] nil)
+          (options [_] (connection/options connection))
+          (certificate-hash [_] (connection/certificate-hash connection))
+          (secure? [_] (connection/secure? connection))
+          (secure [_ _] (anomaly! "Cannot secure open connection" ::anomalies/incorrect))
+          (closed? [_] (connection/closed? connection))
+          (enqueue [_ msg] (connection/enqueue connection msg))
+          (read [_ state] (connection/read connection state))
+          (write [_ message] (connection/write connection message))
+          (flush [_] (connection/flush connection))
+          (log [_ level event-name data] (log level event-name data))
+          (oid [_ _] (anomaly! "Not supported" ::anomalies/unsupported))
 
           Lockable
           (lock [_] reentrant-lock)
@@ -389,7 +378,7 @@
                 ret-or-ex))))]
 
     (try
-      (impl/run-start-query client
+      (impl/run-start-query connection
         :slot-name slot-name
         :protocol-version (:protocol-version options)
         :start-lsn (if (number? start-lsn) (lsn->hex-string start-lsn) start-lsn)
@@ -406,11 +395,11 @@
         (.toNanos ack-interval)
         TimeUnit/NANOSECONDS)
 
-      (hook/on-shutdown (AutoCloseable/.close client))
+      (hook/on-shutdown (AutoCloseable/.close connection))
 
-      client
+      connection
 
       ;; If there's an error on startup, clean up, then rethrow.
       (catch Exception ex
-        (AutoCloseable/.close client)
+        (AutoCloseable/.close connection)
         (throw ex)))))

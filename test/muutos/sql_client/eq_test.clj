@@ -9,7 +9,6 @@
             [muutos.sql-client :refer [connect eq sq] :as sut]
             [muutos.codec.bin :as bin]
             [muutos.error :as-alias error]
-            [muutos.impl.client :as client]
             [muutos.impl.connection :as connection]
             [muutos.test.array :as array]
             [muutos.test.tcp-crusher :as tcp-crusher]
@@ -452,8 +451,8 @@
   ;; Muutos calls :key-fn when decoding messages PostgreSQL sends it. If
   ;; :key-fn throws, Muutos must close the SQL client. Else, the event loop
   ;; will get out of sync.
-  (with-open [pg (connect-test :key-fn (fn [_] (throw (ex-info "Boom!" {}))))]
-    (is (thrown-with-msg? ExceptionInfo re-fatal-error (eq pg ["SELECT 1"])))
+  (with-open [pg (connect-test :key-fn (fn [_ _] (throw (ex-info "Boom!" {}))))]
+    (is (thrown-with-msg? ExceptionInfo #"Boom!" (eq pg ["SELECT 1"])))
     (is (thrown-with-msg? ExceptionInfo #"Disconnected from server; can't send" (eq pg ["SELECT 4 AS d"]))))
 
   ;; Simulate a faulty user decoding function.
@@ -466,7 +465,7 @@
       (defmethod bin/decode (int 3802) [_ _] (throw (ex-info "Boom!" {})))
 
       (with-open [pg (connect-test)]
-        (is (thrown-with-msg? ExceptionInfo re-fatal-error (eq pg ["SELECT '{\"a\": 1}'::jsonb"])))
+        (is (thrown-with-msg? ExceptionInfo #"Boom!" (eq pg ["SELECT '{\"a\": 1}'::jsonb"])))
         (is (thrown-with-msg? ExceptionInfo #"Disconnected from server; can't send" (eq pg ["SELECT 4 AS d"]))))
 
       (finally
@@ -494,7 +493,7 @@
 
     ;; FIXME: This is not the kind of error that necessarily needs to close the client.
     (testing "COPY ... FROM STDIN"
-      (is (thrown-with-msg? ExceptionInfo re-fatal-error
+      (is (thrown-with-msg? ExceptionInfo #"Not implemented: COPY ... FROM STDIN"
             (eq pg ["COPY t (a) FROM STDIN"]))))))
 
 (defmacro ^:private array-round-trips?
@@ -816,11 +815,11 @@
 
 (deftest tx-status
   (with-open [pg (connect-test)]
-    (is (= :idle (-> pg client/connection connection/tx-status)))
+    (is (= :idle (connection/tx-status pg)))
     (eq pg ["BEGIN"])
-    (is (= :busy (-> pg client/connection connection/tx-status)))
+    (is (= :busy (connection/tx-status pg)))
     (eq pg ["ROLLBACK"])
-    (is (= :idle (-> pg client/connection connection/tx-status)))
+    (is (= :idle (connection/tx-status pg)))
 
     (eq pg ["BEGIN"])
 
@@ -829,7 +828,7 @@
            :error-code "42601"}
           (eq pg ["SYNTAX ERROR"])))
 
-    (is (= :fail (-> pg client/connection connection/tx-status)))
+    (is (= :fail (connection/tx-status pg)))
     
     (eq pg ["ROLLBACK"])
-    (is (= :idle (-> pg client/connection connection/tx-status)))))
+    (is (= :idle (connection/tx-status pg)))))
