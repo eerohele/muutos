@@ -21,6 +21,9 @@ run = "clojure -J-Dapi.version=1.44 -J-Dclojure.main.report=stderr -X:dev kaocha
 [tasks.xr]
 run = "clojure -J-Dapi.version=1.44 -J-Dclojure.main.report=stderr -X:dev user/check!"
 
+[tasks.bench]
+run = "clojure -M:bench --init dev/repl/bench.repl"
+
 [tasks.pgbench-init]
 run = [
   "env PGPASSWORD=postgres pgbench --initialize --scale=10 --host=localhost --port=5432 --username=postgres --dbname=postgres",
