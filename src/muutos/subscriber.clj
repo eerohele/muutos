@@ -53,7 +53,7 @@
   ,,,)
 
 (defn ^:private read-loop
-  [connection ^AtomicReference replicating? log ^BlockingQueue recvq lsn-flush-state initial-state handler]
+  [connection log ^BlockingQueue lsn-flush-state initial-state handler]
   (loop [state initial-state]
     (let [[recur? state]
           (try
@@ -62,18 +62,14 @@
                 :error
                 (let [ex (message :ex)]
                   ;; An exception might be thrown either during replication or when running
-                  ;; the startup query. In the former case, log the error. In the latter case,
-                  ;; put the error into recvq to return it to the caller.
+                  ;; the startup query.
                   (log :error ::server-error {:ex (Throwable->map ex)})
-                  (.put recvq message)
                   ;; If we're replicating, immediately throw the error so that dereferencing
                   ;; the subscriber throws.
                   ;;
                   ;; If we're in the middle of processing the startup query, recur to ultimately
                   ;; hand the exception to the caller.
-                  (if (AtomicReference/.get replicating?)
-                    (throw ex)
-                    [true state]))
+                  (throw ex))
 
                 :copy-data
                 (case (-> message :data :type)
@@ -96,21 +92,17 @@
                     (log :warn ::unknown-copy-data-message {:type type :message message})
                     [true state]))
 
-                (do
-                  ;; Progress the event loop initialized by the startup query.
-                  (.put recvq message)
-                  [true state])))
+                [true state]))
             (catch SocketException ex
-              (.offer recvq {:type :error :ex ex})
-              (when (AtomicReference/.get replicating?)
-                (throw ex)))
+              (throw ex))
             (catch Exception ex
               (when-not (= "Closed by interrupt" (ex-message ex))
                 (log :error ::read-loop-error {:ex (Throwable->map ex)}))
               (throw ex)))]
-      (if recur?
-        (recur state)
-        :ok))))
+      (cond
+        recur? (recur state)
+        (:ex state) (throw (:ex state))
+        :else :ok))))
 
 (defn flow-controlling-executor
   "Return a single-thread `java.util.concurrent.ExecutorService` that runs off
@@ -267,12 +259,8 @@
                                        options)
         connection (or (:connection options) (connection/open options :application_name "Muutos Subscriber"))
         reentrant-lock (ReentrantLock.)
-        ;; A marker that shows whether we've successfully completed the query
-        ;; the starts logical replication.
-        replicating? (AtomicReference. false)
         closed? (AtomicReference. false)
         lsn-flush-state (atom {:unflushed-lsn nil :flushed-lsn start-lsn})
-        recvq (ArrayBlockingQueue. 1)
         exec-handler (or executor (flow-controlling-executor))
         exec-lsn-flusher (Executors/newSingleThreadScheduledExecutor (thread/factory "me.flowthing.muutos/lsn-flusher"))
 
@@ -306,7 +294,7 @@
         (FutureTask.
           (^:once fn* []
            (try
-             (let [ret (read-loop connection replicating? log recvq lsn-flush-state
+             (let [ret (read-loop connection log lsn-flush-state
                          {:streaming (:streaming options)
                           :protocol-version (:protocol-version options)
                           :sql-client sql-client
@@ -328,9 +316,6 @@
                (deliver exit-signal ret))
              (catch Throwable ex
                (deliver exit-signal ex)))))
-
-        _
-        (doto (Thread/ofVirtual) (.start task))
 
         -id (random-uuid)
 
@@ -381,7 +366,6 @@
 
                 (log :info ::last-flushed-lsn {:lsn (lsn->hex-string (-> lsn-flush-state deref :flushed-lsn))})
 
-                (AtomicReference/.set replicating? false)
                 (FutureTask/.cancel task true)
                 (AutoCloseable/.close connection)
                 (AutoCloseable/.close sql-client)
@@ -413,7 +397,8 @@
         :messages? messages?
         :streaming (:streaming options))
 
-      (AtomicReference/.set replicating? true)
+      ;; Start the logical replication read loop.
+      (doto (Thread/ofVirtual) (.start task))
 
       (.scheduleWithFixedDelay exec-lsn-flusher
         flush-lsn
