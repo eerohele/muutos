@@ -8,20 +8,21 @@
     -  [`encode-range`](#muutos.codec.bin/encode-range) - Encode a range into a java.nio.ByteBuffer for sending to PostgreSQL.
 -  [`muutos.codec.txt`](#muutos.codec.txt)  - Turn string representations of Postgres data types into Java data types.
     -  [`decode`](#muutos.codec.txt/decode) - Given a PostgreSQL data type OID (<code>int</code>) and a string representing that data type, parse the string into a Java data type.
+-  [`muutos.pool`](#muutos.pool) 
+    -  [`fill`](#muutos.pool/fill) - Given options, return a connection pool.
+    -  [`lease`](#muutos.pool/lease) - Lease a connection from the pool.
+    -  [`stats`](#muutos.pool/stats) - Return a map of stats for this connection pool.
 -  [`muutos.sql-client`](#muutos.sql-client)  - SQL client.
     -  [`array-oid`](#muutos.sql-client/array-oid) - A map of PostgreSQL array data type name (keyword) to data type OID (int4).
-    -  [`begin`](#muutos.sql-client/begin) - Given a client and options, begin a transaction.
-    -  [`commit`](#muutos.sql-client/commit) - Given a client, commit the current transaction.
     -  [`connect`](#muutos.sql-client/connect) - Connect to a PostgreSQL database.
-    -  [`create-slot`](#muutos.sql-client/create-slot) - Given a client and a slot name (string), create a (pgoutput) logical replication slot with the given name.
-    -  [`drop-slot`](#muutos.sql-client/drop-slot) - Given a client and a slot name (string), drop the named logical replication slot.
-    -  [`emit-message`](#muutos.sql-client/emit-message) - Given a SQL client, a prefix (string), content (string or bytes), and options, emit a [logical replication message](https://www.postgresql.org/docs/current/functions-admin.html#PG-LOGICAL-EMIT-MESSAGE).
-    -  [`eq`](#muutos.sql-client/eq) - Given a client and any number of query vectors, run an extended query.
+    -  [`create-slot`](#muutos.sql-client/create-slot) - Given a connection and a slot name (string), create a (pgoutput) logical replication slot with the given name.
+    -  [`drop-slot`](#muutos.sql-client/drop-slot) - Given a connection and a slot name (string), drop the named logical replication slot.
+    -  [`emit-message`](#muutos.sql-client/emit-message) - Given a connection, a prefix (string), content (string or bytes), and options, emit a [logical replication message](https://www.postgresql.org/docs/current/functions-admin.html#PG-LOGICAL-EMIT-MESSAGE).
+    -  [`eq`](#muutos.sql-client/eq) - Given a connection and any number of query vectors, run an extended query.
     -  [`ignoring-dupes`](#muutos.sql-client/ignoring-dupes) - Execute body.
     -  [`lq`](#muutos.sql-client/lq) - EXPERIMENTAL.
     -  [`oid`](#muutos.sql-client/oid) - A map of PostgreSQL data type name (keyword) to data type OID (int4).
-    -  [`rollback`](#muutos.sql-client/rollback) - Given a client, roll back the current transaction.
-    -  [`sq`](#muutos.sql-client/sq) - Given a client and a query string, run a simple query.
+    -  [`sq`](#muutos.sql-client/sq) - Given a connection and a query string, run a simple query.
     -  [`transact`](#muutos.sql-client/transact) - EXPERIMENTAL.
 -  [`muutos.subscriber`](#muutos.subscriber)  - Subscribe to a PostgreSQL logical replication stream.
     -  [`connect`](#muutos.subscriber/connect) - Given the name of a logical replication slot (ident or string) and options, subscribe to a PostgreSQL logical replication stream.
@@ -117,6 +118,49 @@ type, parse the string into a Java data type.
 <p><sub><a href="https://github.com/eerohele/muutos/blob/main/src/muutos/codec/txt.clj#L15-L18">Source</a></sub></p>
 
 -----
+# <a name="muutos.pool">muutos.pool</a>
+
+
+
+
+
+
+## <a name="muutos.pool/fill">`fill`</a>
+``` clojure
+(fill & {:as options})
+```
+Function.
+
+Given options, return a connection pool.
+
+Options:
+
+- `:capacity` (long, default: 10)
+
+  The capacity of the pool.
+
+For other options, see muutos.sql-client/connect.
+<p><sub><a href="https://github.com/eerohele/muutos/blob/main/src/muutos/pool.clj#L83-L184">Source</a></sub></p>
+
+## <a name="muutos.pool/lease">`lease`</a>
+``` clojure
+(lease this)
+```
+Function.
+
+Lease a connection from the pool.
+<p><sub><a href="https://github.com/eerohele/muutos/blob/main/src/muutos/pool.clj#L18-L18">Source</a></sub></p>
+
+## <a name="muutos.pool/stats">`stats`</a>
+``` clojure
+(stats this)
+```
+Function.
+
+Return a map of stats for this connection pool.
+<p><sub><a href="https://github.com/eerohele/muutos/blob/main/src/muutos/pool.clj#L19-L19">Source</a></sub></p>
+
+-----
 # <a name="muutos.sql-client">muutos.sql-client</a>
 
 
@@ -133,38 +177,7 @@ Suitable for diagnostics, debugging, and low-throughput use cases.
 
 
 A map of PostgreSQL array data type name (keyword) to data type OID (int4).
-<p><sub><a href="https://github.com/eerohele/muutos/blob/main/src/muutos/sql_client.clj#L771-L838">Source</a></sub></p>
-
-## <a name="muutos.sql-client/begin">`begin`</a>
-``` clojure
-(begin client & {:keys [isolation-level access-mode deferrable-mode]})
-```
-Function.
-
-Given a client and options, begin a transaction.
-
-Options:
-
-  - `:isolation-level` (one of `#{:serializable :repeatable-read :read-committed :read-uncommitted}`)
-  - `:access-mode` (one of `#{:read-only :read-write}`)
-  - `:deferrable-mode` (one of `#{:deferrable :not-deferrable}`)
-
-If you don't pass a value for an option, Muutos leaves the option unset and
-defers the choice to PostgreSQL.
-
-For more information about the options, see:
-
-https://www.postgresql.org/docs/current/sql-set-transaction.html
-<p><sub><a href="https://github.com/eerohele/muutos/blob/main/src/muutos/sql_client.clj#L571-L602">Source</a></sub></p>
-
-## <a name="muutos.sql-client/commit">`commit`</a>
-``` clojure
-(commit client)
-```
-Function.
-
-Given a client, commit the current transaction.
-<p><sub><a href="https://github.com/eerohele/muutos/blob/main/src/muutos/sql_client.clj#L604-L607">Source</a></sub></p>
+<p><sub><a href="https://github.com/eerohele/muutos/blob/main/src/muutos/sql_client.clj#L696-L763">Source</a></sub></p>
 
 ## <a name="muutos.sql-client/connect">`connect`</a>
 ``` clojure
@@ -253,42 +266,42 @@ Options:
 - `:connect-timeout` (`java.time.Duration`, default: PT0S)
 
   TCP connection timeout value. A zero duration means infinite timeout.
-<p><sub><a href="https://github.com/eerohele/muutos/blob/main/src/muutos/sql_client.clj#L32-L165">Source</a></sub></p>
+<p><sub><a href="https://github.com/eerohele/muutos/blob/main/src/muutos/sql_client.clj#L25-L109">Source</a></sub></p>
 
 ## <a name="muutos.sql-client/create-slot">`create-slot`</a>
 ``` clojure
-(create-slot client slot-name & {:keys [temporary?], :or {temporary? false}})
+(create-slot connection slot-name & {:keys [temporary?], :or {temporary? false}})
 ```
 Function.
 
-Given a client and a slot name (string), create a (pgoutput) logical
+Given a connection and a slot name (string), create a (pgoutput) logical
 replication slot with the given name.
 
 Options:
 
 - `:temporary?` (boolean, default: `false`)
 
-  If true, do not persist the slot to disk and release it when the current
-  session ends.
-<p><sub><a href="https://github.com/eerohele/muutos/blob/main/src/muutos/sql_client.clj#L655-L666">Source</a></sub></p>
+If true, do not persist the slot to disk and release it when the current
+session ends.
+<p><sub><a href="https://github.com/eerohele/muutos/blob/main/src/muutos/sql_client.clj#L580-L591">Source</a></sub></p>
 
 ## <a name="muutos.sql-client/drop-slot">`drop-slot`</a>
 ``` clojure
-(drop-slot client slot-name)
+(drop-slot connection slot-name)
 ```
 Function.
 
-Given a client and a slot name (string), drop the named logical replication
-slot.
-<p><sub><a href="https://github.com/eerohele/muutos/blob/main/src/muutos/sql_client.clj#L671-L675">Source</a></sub></p>
+Given a connection and a slot name (string), drop the named logical
+replication slot.
+<p><sub><a href="https://github.com/eerohele/muutos/blob/main/src/muutos/sql_client.clj#L596-L600">Source</a></sub></p>
 
 ## <a name="muutos.sql-client/emit-message">`emit-message`</a>
 ``` clojure
-(emit-message client prefix content & {:keys [transactional? flush?], :or {transactional? true, flush? false}})
+(emit-message connection prefix content & {:keys [transactional? flush?], :or {transactional? true, flush? false}})
 ```
 Function.
 
-Given a SQL client, a prefix (string), content (string or bytes), and
+Given a connection, a prefix (string), content (string or bytes), and
 options, emit a [logical replication message](https://www.postgresql.org/docs/current/functions-admin.html#PG-LOGICAL-EMIT-MESSAGE).
 
 Options:
@@ -306,18 +319,18 @@ Options:
    Iff true, immediately flush the message into the write-ahead log.
 
    Has no effect if `:transactional?` is `true`.
-<p><sub><a href="https://github.com/eerohele/muutos/blob/main/src/muutos/sql_client.clj#L680-L700">Source</a></sub></p>
+<p><sub><a href="https://github.com/eerohele/muutos/blob/main/src/muutos/sql_client.clj#L605-L625">Source</a></sub></p>
 
 ## <a name="muutos.sql-client/eq">`eq`</a>
 ``` clojure
-(eq client & qs)
+(eq connection & qs)
 ```
 Function.
 
-Given a client and any number of query vectors, run an extended query.
+Given a connection and any number of query vectors, run an extended query.
 
 To run a [pipeline](https://www.postgresql.org/docs/current/protocol-flow.html#PROTOCOL-FLOW-PIPELINING) of queries, pass more than one query vector.
-<p><sub><a href="https://github.com/eerohele/muutos/blob/main/src/muutos/sql_client.clj#L170-L284">Source</a></sub></p>
+<p><sub><a href="https://github.com/eerohele/muutos/blob/main/src/muutos/sql_client.clj#L114-L228">Source</a></sub></p>
 
 ## <a name="muutos.sql-client/ignoring-dupes">`ignoring-dupes`</a>
 ``` clojure
@@ -329,7 +342,7 @@ Execute body.
 
 If the body throws a `clojure.lang.ExceptionInfo` that indicates a PostgreSQL
 duplicate object, ignore the exception.
-<p><sub><a href="https://github.com/eerohele/muutos/blob/main/src/muutos/sql_client.clj#L640-L650">Source</a></sub></p>
+<p><sub><a href="https://github.com/eerohele/muutos/blob/main/src/muutos/sql_client.clj#L565-L575">Source</a></sub></p>
 
 ## <a name="muutos.sql-client/lq">`lq`</a>
 ``` clojure
@@ -342,11 +355,11 @@ EXPERIMENTAL.
 
 Latent query.
 
-Given a statement (string), return a clojure.lang.IFn that, given a client and
-parameters, returns a reducible of query results.
+Given a statement (string), return a clojure.lang.IFn that, given a
+connection and parameters, returns a reducible of query results.
 
 Use when you need to repeatedly execute the same query with different
-parameters as efficiently as possible (e.g. when handling  web app HTTP
+parameters as efficiently as possible (e.g. when handling web app HTTP
 requests).
 
 Does not interact with the PostgreSQL until the first reduction. Only then
@@ -370,7 +383,7 @@ Options:
     know whether you want to sum int4s, int8s, float4s, or something else.
 
     See also [`muutos.sql-client/oid`](#muutos.sql-client/oid) and [`muutos.sql-client/array-oid`](#muutos.sql-client/array-oid).
-<p><sub><a href="https://github.com/eerohele/muutos/blob/main/src/muutos/sql_client.clj#L304-L466">Source</a></sub></p>
+<p><sub><a href="https://github.com/eerohele/muutos/blob/main/src/muutos/sql_client.clj#L248-L414">Source</a></sub></p>
 
 ## <a name="muutos.sql-client/oid">`oid`</a>
 
@@ -378,48 +391,44 @@ Options:
 
 
 A map of PostgreSQL data type name (keyword) to data type OID (int4).
-<p><sub><a href="https://github.com/eerohele/muutos/blob/main/src/muutos/sql_client.clj#L702-L769">Source</a></sub></p>
-
-## <a name="muutos.sql-client/rollback">`rollback`</a>
-``` clojure
-(rollback client)
-```
-Function.
-
-Given a client, roll back the current transaction.
-<p><sub><a href="https://github.com/eerohele/muutos/blob/main/src/muutos/sql_client.clj#L609-L612">Source</a></sub></p>
+<p><sub><a href="https://github.com/eerohele/muutos/blob/main/src/muutos/sql_client.clj#L627-L694">Source</a></sub></p>
 
 ## <a name="muutos.sql-client/sq">`sq`</a>
 ``` clojure
-(sq client q)
-(sq client q opts)
+(sq connection q)
 ```
 Function.
 
-Given a client and a query string, run a simple query.
+Given a connection and a query string, run a simple query.
 
 Simple queries do not support parameter placeholders. They can only be used
 with trusted inputs.
-<p><sub><a href="https://github.com/eerohele/muutos/blob/main/src/muutos/sql_client.clj#L475-L552">Source</a></sub></p>
+<p><sub><a href="https://github.com/eerohele/muutos/blob/main/src/muutos/sql_client.clj#L422-L499">Source</a></sub></p>
 
 ## <a name="muutos.sql-client/transact">`transact`</a>
 ``` clojure
-(transact client & body)
+(transact connection & body)
 ```
 Macro.
 
 EXPERIMENTAL.
 
-Given a client, an optional options map (which must be a compile-time
+Given a connection, an optional options map (which must be a compile-time
 literal), and a body, execute the body inside a transaction.
 
 If the body throws, roll back the transaction, else commit.
 
-See [`muutos.sql-client/begin`](#muutos.sql-client/begin) for options.
+Using a connection other than the one you pass as an argument in the body is
+undefined behavior.
 
-See https://www.postgresql.org/docs/current/sql-set-transaction.html for more
-information on the options.
-<p><sub><a href="https://github.com/eerohele/muutos/blob/main/src/muutos/sql_client.clj#L614-L638">Source</a></sub></p>
+Options:
+
+  - `:isolation-level` (one of `#{:serializable :repeatable-read :read-committed :read-uncommitted}`)
+  - `:access-mode` (one of `#{:read-only :read-write}`)
+  - `:deferrable-mode` (one of `#{:deferrable :not-deferrable}`)
+
+For more information on the options, see https://www.postgresql.org/docs/current/sql-set-transaction.html.
+<p><sub><a href="https://github.com/eerohele/muutos/blob/main/src/muutos/sql_client.clj#L518-L563">Source</a></sub></p>
 
 -----
 # <a name="muutos.subscriber">muutos.subscriber</a>
@@ -561,7 +570,7 @@ Options:
 - `:connect-timeout` (`java.time.Duration`, default: PT0S)
 
   TCP connection timeout value. A zero duration means infinite timeout.
-<p><sub><a href="https://github.com/eerohele/muutos/blob/main/src/muutos/subscriber.clj#L137-L432">Source</a></sub></p>
+<p><sub><a href="https://github.com/eerohele/muutos/blob/main/src/muutos/subscriber.clj#L128-L405">Source</a></sub></p>
 
 ## <a name="muutos.subscriber/flow-controlling-executor">`flow-controlling-executor`</a>
 ``` clojure
@@ -577,7 +586,7 @@ Options:
 - `:work-queue` (`java.util.concurrent.BlockingQueue`, default: `(ArrayBlockingQueue. 256 false)`)
 
   A `java.util.concurrent.BlockingQueue` to use as the executor work queue.
-<p><sub><a href="https://github.com/eerohele/muutos/blob/main/src/muutos/subscriber.clj#L115-L131">Source</a></sub></p>
+<p><sub><a href="https://github.com/eerohele/muutos/blob/main/src/muutos/subscriber.clj#L106-L122">Source</a></sub></p>
 
 -----
 # <a name="muutos.trust-manager">muutos.trust-manager</a>
