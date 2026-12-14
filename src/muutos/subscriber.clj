@@ -332,6 +332,10 @@
           (flush [_] (connection/flush connection))
           (log [_ level event-name data] (log level event-name data))
           (oid [_ _] (anomaly! "Not supported" ::anomalies/unsupported))
+          (set-last-used! [_ _] (anomaly! "Not supported" ::anomalies/unsupported))
+          (idle [_] (anomaly! "Not supported" ::anomalies/unsupported))
+          (tx-status [_] (anomaly! "Not supported" ::anomalies/unsupported))
+          (alive? [_] (anomaly! "Not supported" ::anomalies/unsupported))
 
           Lockable
           (lock [_] reentrant-lock)
