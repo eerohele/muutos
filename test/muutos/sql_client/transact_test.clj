@@ -86,6 +86,37 @@
              "name" "Bob"}]
           (eq pg-1 ["SELECT name, branch_name, balance FROM accounts"])))))
 
+(def q-settings
+  "SELECT current_setting('transaction_isolation')  AS \"isolation-level\",
+          current_setting('transaction_read_only')  AS \"read-only\",
+          current_setting('transaction_deferrable') AS \"deferrable\";")
+
+(deftest settings
+  (with-open [pg ($ :key-fn (fn [_table-oid attr-name] (keyword attr-name)))]
+    (transact pg {:isolation-level :serializable
+                  :access-mode :read-only
+                  :deferrable-mode :deferrable}
+      (is (= [{:isolation-level "serializable"
+               :read-only "on"
+               :deferrable "on"}]
+            (sq pg q-settings))))
+
+    (transact pg {:isolation-level :repeatable-read
+                  :access-mode :read-write
+                  :deferrable-mode :not-deferrable}
+      (is (= [{:isolation-level "repeatable read"
+               :read-only "off"
+               :deferrable "off"}]
+            (sq pg q-settings))))
+
+    (transact pg {:isolation-level :read-committed}
+      (is (match? [{:isolation-level "read committed"}]
+            (sq pg q-settings))))
+
+    (transact pg {:isolation-level :read-uncommitted}
+      (is (match? [{:isolation-level "read uncommitted"}]
+            (sq pg q-settings))))))
+
 (deftest no-commit-on-exception
   (with-open [pg ($)]
     (regardless
