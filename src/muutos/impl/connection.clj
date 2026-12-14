@@ -211,7 +211,7 @@
       (options [_] options)
 
       (oid [_ x]
-        ((or (:oid-fn options) type/oid) x))
+        (or ((or (:oid-fn options) (constantly nil)) x) (type/oid x)))
 
       (log [_ level event-name data]
         ((or (:log options) (fn [_ _ _])) level event-name data))
