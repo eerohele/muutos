@@ -829,3 +829,7 @@
     
     (eq pg ["ROLLBACK"])
     (is (= :idle (connection/tx-status pg)))))
+
+(deftest oid
+  (with-open [pg (connect-test :oid-fn (constantly nil))]
+    (is (match? [{"id" uuid?}] (eq pg ["SELECT $1 AS id" (random-uuid)])))))
