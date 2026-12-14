@@ -570,7 +570,7 @@ Options:
 - `:connect-timeout` (`java.time.Duration`, default: PT0S)
 
   TCP connection timeout value. A zero duration means infinite timeout.
-<p><sub><a href="https://github.com/eerohele/muutos/blob/main/src/muutos/subscriber.clj#L128-L405">Source</a></sub></p>
+<p><sub><a href="https://github.com/eerohele/muutos/blob/main/src/muutos/subscriber.clj#L128-L409">Source</a></sub></p>
 
 ## <a name="muutos.subscriber/flow-controlling-executor">`flow-controlling-executor`</a>
 ``` clojure
