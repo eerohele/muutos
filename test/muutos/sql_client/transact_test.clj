@@ -2,14 +2,12 @@
   (:require [clojure.test :refer [deftest is use-fixtures]]
             [cognitect.anomalies :as-alias anomalies]
             [matcher-combinators.test]
-            [muutos.impl.thread :as thread]
             [muutos.sql-client :refer [connect eq sq transact] :as sql]
             [muutos.error :as-alias error]
             [muutos.pool :as pool]
             [muutos.type])
   (:import (clojure.lang ExceptionInfo)
-           (java.lang AutoCloseable)
-           (java.util.concurrent Executors)))
+           (java.lang AutoCloseable)))
 
 (set! *warn-on-reflection* true)
 

@@ -411,9 +411,6 @@
 
   ,,,)
 
-(def ^:private re-fatal-error
-  #"Fatal error when reading server response; closing client to prevent protocol desynchronization")
-
 (deftest ^:integration disconnected
   (let [pg (connect-test)]
     (AutoCloseable/.close pg)

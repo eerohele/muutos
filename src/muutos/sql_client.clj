@@ -11,12 +11,11 @@
             [muutos.impl.data-row :as data-row]
             [muutos.impl.error :refer [handle!]]
             [muutos.impl.hook :as hook]
-            [muutos.impl.lockable :as lockable :refer [Lockable with-lock]]
+            [muutos.impl.lockable :as lockable :refer [with-lock]]
             [muutos.impl.statement :as stmt])
   (:import (clojure.lang IFn IReduceInit Seqable)
            (java.lang AutoCloseable)
-           (java.util.concurrent ConcurrentHashMap)
-           (java.util.concurrent.locks ReentrantLock)))
+           (java.util.concurrent ConcurrentHashMap)))
 
 (set! *warn-on-reflection* true)
 (set! *unchecked-math* :warn-on-boxed)
