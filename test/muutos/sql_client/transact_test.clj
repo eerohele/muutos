@@ -2,11 +2,14 @@
   (:require [clojure.test :refer [deftest is use-fixtures]]
             [cognitect.anomalies :as-alias anomalies]
             [matcher-combinators.test]
+            [muutos.impl.thread :as thread]
             [muutos.sql-client :refer [connect eq sq transact] :as sql]
             [muutos.error :as-alias error]
+            [muutos.pool :as pool]
             [muutos.type])
   (:import (clojure.lang ExceptionInfo)
-           (java.lang AutoCloseable)))
+           (java.lang AutoCloseable)
+           (java.util.concurrent Executors)))
 
 (set! *warn-on-reflection* true)
 
@@ -97,4 +100,25 @@
                                       :error-code "42P01"
                                       :kind ::error/server-error
                                       :severity "ERROR"}
-          (sq pg "SELECT * FROM t")))))
+          (sq pg "SELECT * FROM t")))
+
+    ;; Connection remains operational.
+    (is (= [{"n" 1}] (eq pg ["SELECT $1 AS n" 1])))))
+
+(deftest pool-no-commit-on-exception
+  (with-open [pool (pool/fill :capacity 1 :database "test" :port 5432)
+              pg (pool/lease pool)]
+    (regardless
+      (transact pg
+        (sq pg "CREATE TABLE t (a int)")
+        (sq pg "INSERT INTO t VALUES (1)")
+        (throw (Exception.))))
+
+    (is (thrown-match? ExceptionInfo {:cause :undefined-table
+                                      :error-code "42P01"
+                                      :kind ::error/server-error
+                                      :severity "ERROR"}
+          (sq pg "SELECT * FROM t")))
+
+    ;; Pooled connection remains operational.
+    (is (= [{"n" 1}] (eq pg ["SELECT $1 AS n" 1])))))

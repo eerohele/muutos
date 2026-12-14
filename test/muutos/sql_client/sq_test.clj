@@ -4,7 +4,6 @@
             [matcher-combinators.test]
             [muutos.error :as-alias error]
             [muutos.sql-client :refer [connect eq sq] :as sut]
-            [muutos.impl.client :as client]
             [muutos.impl.connection :as connection]
             #_[muutos.test.fray :as fray]
             [muutos.type])
@@ -215,7 +214,7 @@
       (is (= ["1,2,3\n"] (sq pg "COPY t TO STDOUT (DELIMITER ',')"))))
 
     (testing "COPY ... FROM STDIN"
-      (is (thrown-with-msg? ExceptionInfo #"Fatal error when reading server response; closing client to prevent protocol desynchronization"
+      (is (thrown-with-msg? ExceptionInfo #"Not implemented: COPY ... FROM STDIN"
             (sq pg "COPY t (a) FROM STDIN"))))))
 
 ;; I'm just learning to use Fray here, not sure this test makes sense.
@@ -233,8 +232,8 @@
   ;; Muutos calls :key-fn when decoding messages PostgreSQL sends it. If
   ;; :key-fn throws, Muutos must close the SQL client. Else, the event loop
   ;; will get out of sync.
-  (with-open [pg (connect-test :key-fn (fn [_] (throw (ex-info "Boom!" {}))))]
-    (is (thrown-with-msg? ExceptionInfo #"Fatal error when reading server response; closing client to prevent protocol desynchronization" (sq pg "SELECT 1")))
+  (with-open [pg (connect-test :key-fn (fn [_ _] (throw (ex-info "Boom!" {}))))]
+    (is (thrown-with-msg? ExceptionInfo #"Boom!" (sq pg "SELECT 1")))
     (is (thrown-with-msg? ExceptionInfo #"Disconnected from server; can't send" (sq pg "SELECT 4 AS d")))))
 
 (deftest ^:integration data-type-enum
@@ -280,11 +279,11 @@
 
 (deftest ^:integration tx-status
   (with-open [pg (connect-test)]
-    (is (= :idle (-> pg client/connection connection/tx-status)))
+    (is (= :idle (connection/tx-status pg)))
     (sq pg "BEGIN")
-    (is (= :busy (-> pg client/connection connection/tx-status)))
+    (is (= :busy (connection/tx-status pg)))
     (sq pg "ROLLBACK")
-    (is (= :idle (-> pg client/connection connection/tx-status)))
+    (is (= :idle (connection/tx-status pg)))
 
     (sq pg "BEGIN")
 
@@ -293,7 +292,7 @@
            :error-code "42601"}
           (sq pg "SYNTAX ERROR")))
 
-    (is (= :fail (-> pg client/connection connection/tx-status)))
+    (is (= :fail (connection/tx-status pg)))
 
     (sq pg "ROLLBACK")
-    (is (= :idle (-> pg client/connection connection/tx-status)))))
+    (is (= :idle (connection/tx-status pg)))))

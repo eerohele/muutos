@@ -7,13 +7,11 @@
             [muutos.codec.bin :as bin]
             [muutos.error :as-alias error]
             [muutos.impl.anomaly :refer [anomaly!]]
-            [muutos.impl.client :as client]
             [muutos.impl.connection :as connection]
             [muutos.impl.data-row :as data-row]
             [muutos.impl.error :refer [handle!]]
             [muutos.impl.hook :as hook]
-            [muutos.impl.lockable :refer [Lockable with-lock]]
-            [muutos.impl.type :as type]
+            [muutos.impl.lockable :as lockable :refer [Lockable with-lock]]
             [muutos.impl.statement :as stmt])
   (:import (clojure.lang IFn IReduceInit Seqable)
            (java.lang AutoCloseable)
@@ -106,78 +104,36 @@
                      :or {oid-fn (constantly nil)
                           log (constantly nil)}
                      :as options}]
-  (let [options (merge connection/default-options options)
-
-        -lock (ReentrantLock.)
-        connection (connection/open options)
-        client-id (random-uuid)
-
-        client
-        (reify
-          client/Client
-          (id [_] client-id)
-
-          (options [_] options)
-
-          (log [_ level event-name data]
-            (log level event-name data))
-
-          (connection [_] connection)
-
-          (enqueue [this message]
-            (connection/enqueue connection message))
-
-          (flush [this]
-            (connection/flush connection))
-
-          (recv [_]
-            (connection/read connection {}))
-
-          (oid [_ x]
-            (or (oid-fn x) (type/oid x)))
-
-          (aux [_ f]
-            (let [aux-options (select-keys options [:host :port :user :password :database :trust-managers :connect-timeout])]
-              (with-open [pg (connect aux-options)]
-                (f pg))))
-
-          Lockable
-          (lock [_] -lock)
-
-          AutoCloseable
-          (close [this]
-            (AutoCloseable/.close connection)))]
-
-    (hook/on-shutdown (AutoCloseable/.close client))
-
-    (with-meta client (meta connection))))
+  (let [connection (or (:connection options) (connection/open options))]
+    (hook/on-shutdown (AutoCloseable/.close connection))
+    connection))
 
 (def ^:private unnamed-statement "")
 (def ^:private unnamed-portal "")
 
 (defn eq
-  "Given a client and any number of query vectors, run an extended query.
+  "Given a connection and any number of query vectors, run an extended query.
 
   To run a [pipeline](https://www.postgresql.org/docs/current/protocol-flow.html#PROTOCOL-FLOW-PIPELINING) of queries, pass more than one query vector."
-  [client & qs]
-  (with-lock client
+  [connection & qs]
+  (with-lock connection
     (let [^long n (loop [n 0 qs qs]
                     (if-some [[q & parameters] (first qs)]
-                      (let [oids (mapv (fn [parameter] (client/oid client parameter)) parameters)
+                      (let [oids (mapv (fn [parameter] (connection/oid connection parameter)) parameters)
                             parameters (mapv bin/encode parameters)]
                         ;; FIXME: What if encoding any of these fail? Especially ones user input can affect?
-                        (client/enqueue client {:type :parse :oids oids :statement unnamed-statement :query q})
-                        (client/enqueue client {:type :describe :target :statement :name unnamed-statement})
-                        (client/enqueue client {:type :bind :statement unnamed-statement :portal unnamed-portal :parameters parameters})
-                        (client/enqueue client {:type :execute :portal unnamed-portal :max-rows 0})
+                        (connection/enqueue connection {:type :parse :oids oids :statement unnamed-statement :query q})
+                        (connection/enqueue connection {:type :describe :target :statement :name unnamed-statement})
+                        (connection/enqueue connection {:type :bind :statement unnamed-statement :portal unnamed-portal :parameters parameters})
+                        (connection/enqueue connection {:type :execute :portal unnamed-portal :max-rows 0})
                         (recur (inc n) (rest qs)))
                       n))]
 
       (when (pos? n)
-        (client/enqueue client {:type :sync})
-        (client/flush client)
+        (connection/enqueue connection {:type :sync})
+        (connection/flush connection)
 
-        (let [{:keys [key-fn]} (client/options client)
+        (let [{:keys [key-fn]} (connection/options connection)
 
               q-count (count qs)
 
@@ -190,7 +146,7 @@
                                        row-description {}
                                        data (transient [])
                                        ex nil]
-                                  (let [response (client/recv client)
+                                  (let [response (connection/read connection {})
                                         type (response :type)]
                                     (case type
                                       ;; If we get a :ready-for-query response here, that means an :execute
@@ -213,7 +169,7 @@
 
                                       :notice
                                       (do
-                                        (client/log client :info ::server-notice {:notice response})
+                                        (connection/log connection :info ::server-notice {:notice response})
                                         (recur command-complete row-description data ex))
 
                                       :copy-data
@@ -223,8 +179,8 @@
                                       (do
                                         ;; Not implemented; immediately send CopyDone to tell Postgres not to
                                         ;; wait for more data.
-                                        (client/enqueue client {:type :copy-done})
-                                        (client/flush client)
+                                        (connection/enqueue connection {:type :copy-done})
+                                        (connection/flush connection)
                                         (anomaly! "Not implemented: COPY ... FROM STDIN" ::anomalies/unsupported {:type type}))
 
                                       ;; The server sends CopyBoth in response to START_REPLICATION. If
@@ -253,17 +209,17 @@
                                       :data-row
                                       (let [attrs (row-description :attrs)
                                             tuples (response :tuple)
-                                            data-row (data-row/parse attrs tuples {:query-fn (fn [qvec] (client/aux client (fn [pg] (eq pg qvec)))) :key-fn key-fn :format :bin})]
+                                            data-row (data-row/parse attrs tuples {:query-fn (fn [qvec] (connection/aux connection (fn [pg] (eq pg qvec)))) :key-fn key-fn :format :bin})]
                                         (recur command-complete row-description (conj! data data-row) ex)))))
                                 (catch Throwable ex
                                   ;; If the event loop throws e.g. an OutOfMemoryError, let it crash to
                                   ;; prevent the event loop from getting out of sync.
-                                  (handle! client ex)))]
+                                  (handle! connection ex)))]
                     (recur (inc i) (conj! data datum)))))]
           ;; If everything went well, we'll receive :ready-for-query only after
           ;; reading until :command-complete for every input query.
           (loop [data data]
-            (let [response (client/recv client)
+            (let [response (connection/read connection {})
                   type (response :type)]
               (case type
                 :parameter (recur (conj! data (response :parameter)))
@@ -294,8 +250,8 @@
 
   Latent query.
 
-  Given a statement (string), return a clojure.lang.IFn that, given a client and
-  parameters, returns a reducible of query results.
+  Given a statement (string), return a clojure.lang.IFn that, given a
+  connection and parameters, returns a reducible of query results.
 
   Use when you need to repeatedly execute the same query with different
   parameters as efficiently as possible (e.g. when handling web app HTTP
@@ -326,7 +282,7 @@
   ([stmt {:keys [oids] :as opts}]
    (let [stmt-name (or (some-> (opts :name) core/name) (str "ms_" (random-uuid)))
          attrs (ConcurrentHashMap.)
-         execute (fn [client parameters]
+         execute (fn [connection parameters]
                    (reify
                      Seqable
                      (seq [this]
@@ -334,22 +290,22 @@
 
                      IReduceInit
                      (reduce [_ rf init]
-                       (let [client-id (client/id client)]
-                         (with-lock client
+                       (let [connection-id (connection/id connection)]
+                         (with-lock connection
                            ;; This approach probably allocates unnecessarily much, but since attrs
                            ;; is structurally shared, I wonder whether it actually matters all that
                            ;; much.
-                           (ConcurrentHashMap/.computeIfAbsent attrs client-id
-                             (fn [_] (stmt/parse client stmt-name stmt oids)))
+                           (ConcurrentHashMap/.computeIfAbsent attrs connection-id
+                             (fn [_] (stmt/parse connection stmt-name stmt oids)))
 
-                           (stmt/execute client stmt-name parameters)
+                           (stmt/execute connection stmt-name parameters)
 
-                           (let [{:keys [key-fn]} (client/options client)
-                                 query-fn (fn [qvec] (client/aux client (fn [pg] (eq pg qvec))))]
-                             (loop [attrs (ConcurrentHashMap/.get attrs client-id)
+                           (let [{:keys [key-fn]} (connection/options connection)
+                                 query-fn (fn [qvec] (connection/aux connection (fn [pg] (eq pg qvec))))]
+                             (loop [attrs (ConcurrentHashMap/.get attrs connection-id)
                                     data init
                                     ex nil]
-                               (let [{:keys [type] :as response} (client/recv client)]
+                               (let [{:keys [type] :as response} (connection/read connection {})]
 
                                  (case type
                                    :ready-for-query
@@ -360,9 +316,9 @@
                                      ;; retry.
                                      (-> ex ex-data :error-code (= "0A000"))
                                      (do
-                                       (stmt/close client stmt-name)
-                                       (let [attrs (stmt/parse client stmt-name stmt oids)]
-                                         (stmt/execute client stmt-name parameters)
+                                       (stmt/close connection stmt-name)
+                                       (let [attrs (stmt/parse connection stmt-name stmt oids)]
+                                         (stmt/execute connection stmt-name parameters)
                                          (recur attrs data nil)))
 
                                      ex (throw ex)
@@ -374,7 +330,7 @@
 
                                    :notice
                                    (do
-                                     (client/log client :info ::server-notice {:notice response})
+                                     (connection/log connection :info ::server-notice {:notice response})
                                      (recur attrs data ex))
 
                                    :copy-data
@@ -385,8 +341,8 @@
 
                                    :copy-in
                                    (do
-                                     (client/enqueue client {:type :copy-done})
-                                     (client/flush client)
+                                     (connection/enqueue connection {:type :copy-done})
+                                     (connection/flush connection)
                                      (anomaly! "Not implemented: COPY ... FROM STDIN" ::anomalies/unsupported {:type type}))
 
                                    (:command-complete :empty-query)
@@ -463,85 +419,84 @@
       (into [] (sum pg 1 2))))
   ,,,)
 
-#_{:clj-kondo/ignore [:unused-binding]}
 (defn sq
-  "Given a client and a query string, run a simple query.
+  "Given a connection and a query string, run a simple query.
 
   Simple queries do not support parameter placeholders. They can only be used
   with trusted inputs."
-  ([client q] (sq client q {}))
-  ([client q opts]
-   (with-lock client
-     (client/enqueue client {:type :simple-query :query q})
-     (client/flush client)
-     (let [{:keys [key-fn]} (client/options client)]
-       (try
-         (loop [command-complete {}
-                row-description nil
-                data (transient [])
-                ex nil]
-           (let [response (client/recv client)
-                 type (response :type)]
-             (case type
-               :ready-for-query
-               (if ex
-                 (throw ex)
-                 (with-meta (persistent! data) (dissoc command-complete :type)))
+  [connection q]
+  (with-lock connection
+    (connection/enqueue connection {:type :simple-query :query q})
+    (connection/flush connection)
 
-               :error
-               (recur command-complete row-description data (:ex response))
+    (let [{:keys [key-fn]} (connection/options connection)]
+      (try
+        (loop [command-complete {}
+               row-description nil
+               data (transient [])
+               ex nil]
+          (let [response (connection/read connection {})
+                type (response :type)]
+            (case type
+              :ready-for-query
+              (if ex
+                (throw ex)
+                (with-meta (persistent! data) (dissoc command-complete :type)))
 
-               :read-error
-               (some-> response :ex throw)
+              :error
+              (recur command-complete row-description data (:ex response))
 
-               :notice
-               (do
-                 (client/log client :info ::server-notice {:notice response})
-                 (recur command-complete row-description data ex))
+              :read-error
+              (some-> response :ex throw)
 
-               :copy-data
-               (recur command-complete row-description (conj! data (response :data)) ex)
+              :notice
+              (do
+                (connection/log connection :info ::server-notice {:notice response})
+                (recur command-complete row-description data ex))
 
-               :copy-in
-               (do
-                 ;; Not implemented; immediately send CopyDone to tell Postgres not to
-                 ;; wait for more data.
-                 (client/enqueue client {:type :copy-done})
-                 (client/flush client)
-                 (let [ex (ex-info "Not implemented: COPY ... FROM STDIN"
-                            {::anomalies/category ::anomalies/unsupported :type type})]
-                   (recur command-complete row-description data ex)))
+              :copy-data
+              (recur command-complete row-description (conj! data (response :data)) ex)
 
-               ;; The server sends CopyBoth in response to START_REPLICATION. If
-               ;; START_REPLICATION is successful, it sends no further messages as a
-               ;; response to START_REPLICATION. If an error occurs (e.g. a
-               ;; publication doesn't exist), it sends an additional Error response.
-               :copy-both
-               (persistent! (conj! data (dissoc response :type)))
+              :copy-in
+              (do
+                ;; Not implemented; immediately send CopyDone to tell Postgres not to
+                ;; wait for more data.
+                (connection/enqueue connection {:type :copy-done})
+                (connection/flush connection)
+                (let [ex (ex-info "Not implemented: COPY ... FROM STDIN"
+                           {::anomalies/category ::anomalies/unsupported :type type})]
+                  (recur command-complete row-description data ex)))
 
-               :command-complete
-               (recur response row-description data ex)
+              ;; The server sends CopyBoth in response to START_REPLICATION. If
+              ;; START_REPLICATION is successful, it sends no further messages as a
+              ;; response to START_REPLICATION. If an error occurs (e.g. a
+              ;; publication doesn't exist), it sends an additional Error response.
+              :copy-both
+              (persistent! (conj! data (dissoc response :type)))
 
-               (:empty-query :copy-out :copy-done :no-data)
-               (recur command-complete row-description data ex)
+              :command-complete
+              (recur response row-description data ex)
 
-               ;; e.g. SET TIME ZONE 'Europe/Helsinki'.
-               :parameter
-               (let [parameter (response :parameter)]
-                 (recur command-complete row-description (conj! data parameter) ex))
+              (:empty-query :copy-out :copy-done :no-data)
+              (recur command-complete row-description data ex)
 
-               :row-description
-               (recur command-complete response data ex)
+              ;; e.g. SET TIME ZONE 'Europe/Helsinki'.
+              :parameter
+              (let [parameter (response :parameter)]
+                (recur command-complete row-description (conj! data parameter) ex))
 
-               :data-row
-               (let [attrs (row-description :attrs)
-                     tuples (response :tuple)
-                     data-row (data-row/parse attrs tuples {:query-fn (fn [qvec] (client/aux client (fn [pg] (eq pg qvec)))) :key-fn key-fn :format :txt})]
-                 (recur command-complete row-description (conj! data data-row) ex)))))
-         (catch Throwable ex
-           ;; If the event loop throws e.g. an OutOfMemoryError, let it crash to
-           ;; prevent the event loop from getting out of sync.
-           (handle! client ex)))))))
+              :row-description
+              (recur command-complete response data ex)
+
+              :data-row
+              (let [attrs (row-description :attrs)
+                    tuples (response :tuple)
+                    data-row (data-row/parse attrs tuples {:query-fn (fn [qvec] (connection/aux connection (fn [pg] (eq pg qvec)))) :key-fn key-fn :format :txt})]
+                (recur command-complete row-description (conj! data data-row) ex)))))
+        (catch Throwable ex
+          ;; If the event loop throws e.g. an OutOfMemoryError, let it crash to
+          ;; prevent the event loop from getting out of sync.
+          (handle! connection ex))))))
 
 (comment
   (def pg (connect))
@@ -560,8 +515,16 @@
   (sq pg "SELECT * FROM pg_type")
   ,,,)
 
-(defn begin
-  "Given a client and options, begin a transaction.
+(defmacro transact
+  "EXPERIMENTAL.
+
+  Given a connection, an optional options map (which must be a compile-time
+  literal), and a body, execute the body inside a transaction.
+
+  If the body throws, roll back the transaction, else commit.
+
+  Using a connection other than the one you pass as an argument in the body is
+  undefined behavior.
 
   Options:
 
@@ -569,64 +532,34 @@
     - `:access-mode` (one of `#{:read-only :read-write}`)
     - `:deferrable-mode` (one of `#{:deferrable :not-deferrable}`)
 
-  If you don't pass a value for an option, Muutos leaves the option unset and
-  defers the choice to PostgreSQL.
-
-  For more information about the options, see:
-
-  https://www.postgresql.org/docs/current/sql-set-transaction.html"
-  [client & {:keys [isolation-level access-mode deferrable-mode]}]
-  (sq client
-    (str "START TRANSACTION"
-      (case isolation-level
-        nil ""
-        :serializable " ISOLATION LEVEL SERIALIZABLE"
-        :repeatable-read " ISOLATION LEVEL REPEATABLE READ"
-        :read-committed " ISOLATION LEVEL READ COMMITTED"
-        :read-uncommitted " ISOLATION LEVEL READ UNCOMMITTED")
-      (case access-mode
-        nil ""
-        :read-only ", READ ONLY"
-        :read-write ", READ WRITE")
-      (case deferrable-mode
-        nil ""
-        :deferrable ", DEFERRABLE"
-        :not-deferrable ", NOT DEFERRABLE"))))
-
-(defn commit
-  "Given a client, commit the current transaction."
-  [client]
-  (sq client "COMMIT"))
-
-(defn rollback
-  "Given a client, roll back the current transaction."
-  [client]
-  (sq client "ROLLBACK"))
-
-(defmacro transact
-  "EXPERIMENTAL.
-
-  Given a client, an optional options map (which must be a compile-time
-  literal), and a body, execute the body inside a transaction.
-
-  If the body throws, roll back the transaction, else commit.
-
-  See `muutos.sql-client/begin` for options.
-
-  See https://www.postgresql.org/docs/current/sql-set-transaction.html for more
-  information on the options."
-  [client & body]
+  For more information on the options, see https://www.postgresql.org/docs/current/sql-set-transaction.html."
+  [connection & body]
   (let [head (first body)
         options (if (map? head) head {})
         form (if (map? head) (rest body) body)]
-    `(let [client# ~client]
-       (begin client# ~options)
+    `(let [connection# ~connection]
+       (sq connection#
+         (str "START TRANSACTION"
+           (case (:isolation-level ~options)
+             nil ""
+             :serializable " ISOLATION LEVEL SERIALIZABLE"
+             :repeatable-read " ISOLATION LEVEL REPEATABLE READ"
+             :read-committed " ISOLATION LEVEL READ COMMITTED"
+             :read-uncommitted " ISOLATION LEVEL READ UNCOMMITTED")
+           (case (:access-mode ~options)
+             nil ""
+             :read-only ", READ ONLY"
+             :read-write ", READ WRITE")
+           (case (:deferrable-mode ~options)
+             nil ""
+             :deferrable ", DEFERRABLE"
+             :not-deferrable ", NOT DEFERRABLE")))
        (try
          (let [ret# (do ~@form)]
-           (commit client#)
+           (sq connection# "COMMIT")
            ret#)
          (catch Throwable ex#
-           (rollback client#)
+           (sq connection# "ROLLBACK")
            (throw ex#))))))
 
 (defmacro ignoring-dupes
@@ -645,32 +578,32 @@
   "SELECT pg_create_logical_replication_slot($1, $2, $3)")
 
 (defn create-slot
-  "Given a client and a slot name (string), create a (pgoutput) logical
+  "Given a connection and a slot name (string), create a (pgoutput) logical
   replication slot with the given name.
 
   Options:
 
   - `:temporary?` (boolean, default: `false`)
 
-    If true, do not persist the slot to disk and release it when the current
-    session ends."
-  [client slot-name & {:keys [temporary?] :or {temporary? false}}]
-  (eq client [q-create-slot slot-name "pgoutput" temporary?]))
+  If true, do not persist the slot to disk and release it when the current
+  session ends."
+  [connection slot-name & {:keys [temporary?] :or {temporary? false}}]
+  (eq connection [q-create-slot slot-name "pgoutput" temporary?]))
 
 (def ^:private q-drop-slot
   "SELECT pg_drop_replication_slot($1)")
 
 (defn drop-slot
-  "Given a client and a slot name (string), drop the named logical replication
-  slot."
-  [client slot-name]
-  (eq client [q-drop-slot slot-name]))
+  "Given a connection and a slot name (string), drop the named logical
+  replication slot."
+  [connection slot-name]
+  (eq connection [q-drop-slot slot-name]))
 
 (def ^:private q-emit-message
   "SELECT pg_logical_emit_message($1, $2, $3, $4)")
 
 (defn emit-message
-  "Given a SQL client, a prefix (string), content (string or bytes), and
+  "Given a connection, a prefix (string), content (string or bytes), and
   options, emit a [logical replication message](https://www.postgresql.org/docs/current/functions-admin.html#PG-LOGICAL-EMIT-MESSAGE).
 
   Options:
@@ -688,8 +621,8 @@
      Iff true, immediately flush the message into the write-ahead log.
 
      Has no effect if `:transactional?` is `true`."
-  [client prefix content & {:keys [transactional? flush?] :or {transactional? true flush? false}}]
-  (eq client [q-emit-message transactional? prefix content flush?]))
+  [connection prefix content & {:keys [transactional? flush?] :or {transactional? true flush? false}}]
+  (eq connection [q-emit-message transactional? prefix content flush?]))
 
 (def oid
   "A map of PostgreSQL data type name (keyword) to data type OID (int4)."

@@ -6,9 +6,9 @@
 
 (set! *warn-on-reflection* true)
 
-(defn handle! [client ex]
+(defn handle! [connection ex]
   (if (= ::error/server-error (-> ex ex-data :kind))
     (throw ex)
     (do
-      (AutoCloseable/.close client)
+      (AutoCloseable/.close connection)
       (anomaly! (ex-message ex) ::anomalies/fault (ex-data ex) ex))))

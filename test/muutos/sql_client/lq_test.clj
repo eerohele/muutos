@@ -3,7 +3,6 @@
             [clojure.test :refer [deftest is use-fixtures]]
             [cognitect.anomalies :as-alias anomalies]
             [matcher-combinators.test]
-            [muutos.impl.client :as client]
             [muutos.impl.connection :as connection]
             [muutos.impl.statement :as stmt]
             [muutos.sql-client :refer [connect eq oid] :as sql]
@@ -340,11 +339,11 @@
 
 (deftest tx-status
   (with-open [pg ($)]
-    (is (= :idle (-> pg client/connection connection/tx-status)))
+    (is (= :idle (connection/tx-status pg)))
     (doall (begin pg))
-    (is (= :busy (-> pg client/connection connection/tx-status)))
+    (is (= :busy (connection/tx-status pg)))
     (doall (rollback pg))
-    (is (= :idle (-> pg client/connection connection/tx-status)))
+    (is (= :idle (connection/tx-status pg)))
 
     (doall (begin pg))
 
@@ -353,7 +352,7 @@
            :error-code "42601"}
           (doall (syntax-error pg))))
 
-    (is (= :fail (-> pg client/connection connection/tx-status)))
+    (is (= :fail (connection/tx-status pg)))
 
     (doall (rollback pg))
-    (is (= :idle (-> pg client/connection connection/tx-status)))))
+    (is (= :idle (connection/tx-status pg)))))
