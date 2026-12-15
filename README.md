@@ -2,7 +2,9 @@
 
 >/ˈmuːtos/ — **change** _(process of making or becoming different)_
 
-Muutos is a [zero-dependency](https://0dependencies.dev/) [Clojure](https://clojure.org) library for reacting to changes in a [PostgreSQL](https://www.postgresql.org/) database.
+Muutos is a [zero-dependency](https://0dependencies.dev/) [PostgreSQL](https://www.postgresql.org/) logical replication and SQL client library for Clojure.
+
+## Using Muutos for logical replication
 
 You give Muutos a callback function. Muutos then subscribes to a [PostgreSQL logical decoding stream](https://www.postgresql.org/docs/current/logicaldecoding.html) and calls the callback function on every logical replication message PostgreSQL sends it.
 
@@ -11,7 +13,7 @@ Muutos uses the built-in [`pgoutput`](https://www.postgresql.org/docs/current/pr
 > [!CAUTION]
 > Muutos is in **alpha**. I'll avoid making breaking changes to the API to the best of my ability, but they are possible.
 
-## Example
+### Example
 
 ```clojure
 (require '[clojure.pprint :as pprint])
@@ -118,6 +120,35 @@ Muutos uses the built-in [`pgoutput`](https://www.postgresql.org/docs/current/pr
 
 ;; So is a SQL client.
 (.close pg)
+```
+
+## Using Muutos as a SQL client
+
+```clojure
+(require '[muutos.sql-client :as sql])
+
+;; Use a single connection...
+(def pg (sql/connect))
+
+(sql/eq pg ["SELECT $1 || ', ' || $2 AS s" "Hello" "world!"])
+;;=> [{"s" "Hello, world!"}]
+
+;; ...or a connection pool.
+(require '[muutos.pool :as pool])
+
+(def pool (pool/fill))
+
+;; Create a function that, when called with a database connection and args,
+;; returns a reducible on the query results.
+(def q (sql/lq "SELECT $1 + $2 AS n" {:oids [(sql/oid :int8) (sql/oid :int8)]}))
+
+;; Borrow a connection from the pool...
+(with-open [pg (pool/borrow pool)]
+  ;; Execute query, return reducible, reduce it while xforming to get a result.
+  (into []
+    (map (fn [{:strs [n]}] (inc n)))
+    (q pg 1 2)))
+;;=> [4]
 ```
 
 ## Documentation
