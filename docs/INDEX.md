@@ -893,7 +893,7 @@ user=> (eq pg ["SELECT typname, oid, typarray FROM pg_catalog.pg_type LIMIT 5"])
 
 You can use the functions in the `muutos.pool` namespace to create a pool of database connections.
 
-A connection pool is useful when you have multiple threads vying for database access, as in a HTTP server. Opening a new database connection for each thread serving a HTTP response would quickly exhaust the connection limit of the database. Having one database connection serve each thread would put that connection under extreme contention, significantly slowing down all HTTP requests. A reasonably sized pool strikes the right balance.
+A connection pool is useful when you have multiple threads vying for database access, as in an HTTP server. Opening a new database connection for each thread serving a HTTP response would quickly exhaust the connection limit of the database. Besides, opening a connection before every database operation would be slow. On the other hand, having one database connection serve each thread would put that connection under extreme contention, significantly slowing down all HTTP requests. A reasonably sized pool strikes the right balance.
 
 Muutos connection pools have a fixed size. Muutos only evicts a connection from a pool if that connection no longer works. Muutos then immediately replaces it with a working connection, if possible.
 
@@ -908,8 +908,12 @@ user=> (def pool (pool/fill))
 ;; Pools are AutoCloseable.
 user=> (.close pool)
 nil
-;; Set a different capacity.
-user=> (def pool (pool/fill :capacity 16))
+user=> (import '(java.time Duration))
+;; Set a different capacity and wait timeout.
+user=> (def pool
+         (pool/fill
+           :capacity 16
+           :wait-timeout (Duration/ofSeconds 5)))
 ```
 
 Now that we have a pool, we can borrow connections from it:
@@ -919,6 +923,32 @@ user=> (require '[muutos.sql-client :as sql])
 nil
 user=> (with-open [db (pool/borrow pool)]
          (sql/eq db ["SELECT $1 AS n" (rand)]))
+[{"n" 0.2455197511003635}]
+```
+
+To show that there's a difference between using a pool and a single connection, we'll use a macro Muutos uses for testing. It executes its body with the given number of threads while maximizing contention.
+
+```clojure
+user=> (require '[muutos.test.concurrency :refer [concurrently]])
+java.util.concurrent.Executors
+user=> (def pg (sql/connect))
+#'user/pg
+;; No pool
+user=> (time
+         (concurrently {:threads 1000}
+           (sql/eq pg ["SELECT $1 AS n" (rand)])))
+"Elapsed time: 135.07425 msecs"
+nil
+;; With pool
+user=> (time
+         (concurrently {:threads 1000}
+           (with-open [db (pool/borrow pool)]
+             (sql/eq db ["SELECT $1 AS n" (rand)]))))
+"Elapsed time: 50.083917 msecs"
+nil
+```
+
+See the docstring of `muutos.pool/fill` for more information.
 
 ### Closing the SQL client
 
