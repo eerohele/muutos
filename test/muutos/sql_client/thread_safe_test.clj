@@ -1,5 +1,5 @@
 (ns muutos.sql-client.thread-safe-test
-  (:require [clojure.test :refer [deftest is]]
+  (:require [clojure.test :refer [deftest is use-fixtures]]
             [muutos.sql-client :refer [connect eq lq oid sq] :as sql]
             [muutos.test.concurrency :refer [concurrently]])
   (:import (java.lang AutoCloseable)
@@ -7,6 +7,14 @@
            (java.util.concurrent ArrayBlockingQueue BlockingQueue)))
 
 (set! *warn-on-reflection* true)
+
+(use-fixtures :each
+  (fn [f]
+    (with-open [client (connect :port 5432)]
+      (eq client ["DROP DATABASE IF EXISTS test WITH (FORCE)"])
+      (eq client ["CREATE DATABASE test"]))
+
+    (f)))
 
 (defn ^:private key-fn [_ attr-name] (keyword attr-name))
 
