@@ -53,6 +53,12 @@ All notable changes to this project will be documented in this file. This change
 
   `:flags` is plural, so using a keyword was a mistake. The only currently supported value is `:transactional`, but we must support more than one flag so that we can accommodate it if PostgreSQL decides to add one.
 
+- **BREAKING**: Use a connect timeout of 10 seconds for all socket connections by default.
+
+  Prior to this change, Muutos used the default connect timeout for sockets, which was infinity.
+
+- Add a connection pool (see the `muutos.pool` namespace and [docs](https://github.com/eerohele/muutos/blob/main/docs/INDEX.md#using-connection-pooling)).
+
 - Fix binary encoding of unbounded ranges (e.g. `int8range`)
 
 - Fix logging of last flushed LSN upon subscriber close
@@ -121,6 +127,12 @@ All notable changes to this project will be documented in this file. This change
 - Acknowledge non-transactional messages [#6](https://github.com/eerohele/muutos/issues/6)
 
   Prior to this change, Muutos never acknowledged `pg_logical_emit_message` messages with the `transactional` flag set to false.
+
+- Disable Nagle's algorithm for TCP sockets.
+
+- Avoid leaking sockets when connecting a socket throws an exception.
+
+- Improve exception messages.
 
 ## 2025-12-18.23-alpha
 
