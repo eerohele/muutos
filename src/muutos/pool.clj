@@ -89,6 +89,14 @@
 
     The capacity of the pool.
 
+  - `:wait-timeout` (java.time.Duration, default: PT10S)
+
+    The duration to wait for an available connection when borrowing.
+
+  - `:validate-after-idle` (java.time.Duration, default: PT0.5S)
+
+    When a connection has been idle for this duration, validate it upon borrow.
+
   For other options, see muutos.sql-client/connect."
   ^AutoCloseable [& {:as options}]
   (let [{:keys [capacity] :as options} (merge connection/default-options {:capacity 10} options)
