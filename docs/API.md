@@ -9,8 +9,8 @@
 -  [`muutos.codec.txt`](#muutos.codec.txt)  - Turn string representations of Postgres data types into Java data types.
     -  [`decode`](#muutos.codec.txt/decode) - Given a PostgreSQL data type OID (<code>int</code>) and a string representing that data type, parse the string into a Java data type.
 -  [`muutos.pool`](#muutos.pool) 
+    -  [`borrow`](#muutos.pool/borrow) - Borrow a connection from the pool.
     -  [`fill`](#muutos.pool/fill) - Given options, return a connection pool.
-    -  [`lease`](#muutos.pool/lease) - Lease a connection from the pool.
     -  [`stats`](#muutos.pool/stats) - Return a map of stats for this connection pool.
 -  [`muutos.sql-client`](#muutos.sql-client)  - SQL client.
     -  [`array-oid`](#muutos.sql-client/array-oid) - A map of PostgreSQL array data type name (keyword) to data type OID (int4).
@@ -125,6 +125,15 @@ type, parse the string into a Java data type.
 
 
 
+## <a name="muutos.pool/borrow">`borrow`</a>
+``` clojure
+(borrow this)
+```
+Function.
+
+Borrow a connection from the pool.
+<p><sub><a href="https://github.com/eerohele/muutos/blob/main/src/muutos/pool.clj#L18-L18">Source</a></sub></p>
+
 ## <a name="muutos.pool/fill">`fill`</a>
 ``` clojure
 (fill & {:as options})
@@ -139,17 +148,16 @@ Options:
 
   The capacity of the pool.
 
+- `:wait-timeout` (java.time.Duration, default: PT10S)
+
+  The duration to wait for an available connection when borrowing.
+
+- `:validate-after-idle` (java.time.Duration, default: PT0.5S)
+
+  When a connection has been idle for this duration, validate it upon borrow.
+
 For other options, see muutos.sql-client/connect.
-<p><sub><a href="https://github.com/eerohele/muutos/blob/main/src/muutos/pool.clj#L83-L184">Source</a></sub></p>
-
-## <a name="muutos.pool/lease">`lease`</a>
-``` clojure
-(lease this)
-```
-Function.
-
-Lease a connection from the pool.
-<p><sub><a href="https://github.com/eerohele/muutos/blob/main/src/muutos/pool.clj#L18-L18">Source</a></sub></p>
+<p><sub><a href="https://github.com/eerohele/muutos/blob/main/src/muutos/pool.clj#L83-L192">Source</a></sub></p>
 
 ## <a name="muutos.pool/stats">`stats`</a>
 ``` clojure
