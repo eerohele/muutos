@@ -891,7 +891,34 @@ user=> (eq pg ["SELECT typname, oid, typarray FROM pg_catalog.pg_type LIMIT 5"])
 
 ### Using connection pooling
 
-TODO
+You can use the functions in the `muutos.pool` namespace to create a pool of database connections.
+
+A connection pool is useful when you have multiple threads vying for database access, as in a HTTP server. Opening a new database connection for each thread serving a HTTP response would quickly exhaust the connection limit of the database. Having one database connection serve each thread would put that connection under extreme contention, significantly slowing down all HTTP requests. A reasonably sized pool strikes the right balance.
+
+Muutos connection pools have a fixed size. Muutos only evicts a connection from a pool if that connection no longer works. Muutos then immediately replaces it with a working connection, if possible.
+
+To provision a pool of connections, use `muutos.pool/fill`:
+
+```clojure
+user=> (require '[muutos.pool :as pool])
+nil
+;; Provision a connection pool with a capacity of 10 connections (the default).
+user=> (def pool (pool/fill))
+#'user/pool
+;; Pools are AutoCloseable.
+user=> (.close pool)
+nil
+;; Set a different capacity.
+user=> (def pool (pool/fill :capacity 16))
+```
+
+Now that we have a pool, we can borrow connections from it:
+
+```clojure
+user=> (require '[muutos.sql-client :as sql])
+nil
+user=> (with-open [db (pool/borrow pool)]
+         (sql/eq db ["SELECT $1 AS n" (rand)]))
 
 ### Closing the SQL client
 
