@@ -18,8 +18,8 @@
   (^AutoCloseable borrow [this] "Borrow a connection from the pool.")
   (stats [this] "Return a map of stats for this connection pool."))
 
-(defn ^:private acquire-candidate [q lease-timeout]
-  (or (BlockingDeque/.pollFirst q (Duration/.toNanos lease-timeout) TimeUnit/NANOSECONDS)
+(defn ^:private acquire-candidate [q wait-timeout]
+  (or (BlockingDeque/.pollFirst q (Duration/.toNanos wait-timeout) TimeUnit/NANOSECONDS)
     (anomaly! "Timed out leasing connection from pool" ::anomalies/unavailable)))
 
 (defn ^:private supplant [connection options]
@@ -44,15 +44,15 @@
     (run! AutoCloseable/.close connections)))
 
 (defn ^:private pick-connection
-  [q lock {:keys [lease-timeout validate-after-idle]
-           :or {lease-timeout (Duration/ofSeconds 10)
+  [q lock {:keys [wait-timeout validate-after-idle]
+           :or {wait-timeout (Duration/ofSeconds 10)
                 validate-after-idle (Duration/ofMillis 500)}
            :as options}]
 
   (ReentrantLock/.lock lock)
 
   (try
-    (let [candidate (acquire-candidate q lease-timeout)]
+    (let [candidate (acquire-candidate q wait-timeout)]
       (or
         (and (suitable? candidate validate-after-idle) candidate)
         (supplant candidate options)))
