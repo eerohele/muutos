@@ -15,7 +15,7 @@
 (set! *unchecked-math* :warn-on-boxed)
 
 (defprotocol ^:private Pool
-  (^AutoCloseable lease [this] "Lease a connection from the pool.")
+  (^AutoCloseable borrow [this] "Borrow a connection from the pool.")
   (stats [this] "Return a map of stats for this connection pool."))
 
 (defn ^:private acquire-candidate [q lease-timeout]
@@ -102,7 +102,7 @@
     ^{:type ::pool}
     (reify
       Pool
-      (lease [_]
+      (borrow [_]
         ;; I think there's a race possible here. If thread A closes the pool,
         ;; but thread B manages to squeeze past the closed? gate before that.
         ;;
@@ -188,7 +188,7 @@
   (stats pool)
 
   (require '[muutos.sql-client :as sql])
-  (with-open [pg (lease pool)] (sql/sq pg "SELECT 1 AS n"))
+  (with-open [pg (borrow pool)] (sql/sq pg "SELECT 1 AS n"))
   ,,,)
 
 (defmethod print-method ::pool [o ^java.io.Writer w]

@@ -136,7 +136,7 @@
 
 (deftest pool-no-commit-on-exception
   (with-open [pool (pool/fill :capacity 1 :database "test" :port 5432)
-              pg (pool/lease pool)]
+              pg (pool/borrow pool)]
     (regardless
       (transact pg
         (sq pg "CREATE TABLE t (a int)")
