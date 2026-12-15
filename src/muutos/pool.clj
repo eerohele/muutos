@@ -1,4 +1,5 @@
 (ns muutos.pool
+  "A database connection pool."
   (:require [cognitect.anomalies :as-alias anomalies]
             [muutos.impl.anomaly :refer [anomaly!]]
             [muutos.impl.connection :as connection :refer [Connection]]
