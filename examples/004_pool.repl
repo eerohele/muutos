@@ -54,7 +54,7 @@
 ;; With connection pooling:
 (quick-bench
   (concurrently {:threads 1000}
-    (with-open [pg (pool/lease pool)]
+    (with-open [pg (pool/borrow pool)]
       (assert (= [{:release_year 2008
                    :length 170
                    :language "German"
