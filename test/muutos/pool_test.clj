@@ -112,6 +112,27 @@
           (with-open [pg (pool/borrow pool)]
             (sql/eq pg ["SELECT $1 AS m" 2]))))))
 
+(deftest borrow-close-validate-throws
+  (with-open [reactor (tcp-crusher/make-reactor)
+              crusher (tcp-crusher/make-crusher reactor :bind-port 10080 :connect-port 5433)
+              pool (pool/fill
+                     :port 10080
+                     :capacity 1
+                     ;; Validate connection on each borrow.
+                     :validate-after-idle (Duration/ofSeconds 0))]
+
+    (is (= [{"n" 1}] (with-open [pg (pool/borrow pool)]
+                       (sql/eq pg ["SELECT $1 AS n" 1]))))
+
+    ;; The connection between PostgreSQL and the client dies.
+    (TcpCrusher/.close crusher)
+
+    (is (thrown-match? ExceptionInfo {:host "localhost"
+                                      :port 10080
+                                      ::anomalies/category ::anomalies/unavailable}
+          (with-open [pg (pool/borrow pool)]
+            (sql/eq pg ["SELECT $1 AS m" 2]))))))
+
 (deftest borrow-retry
   (with-open [executor (Executors/newFixedThreadPool 2)
               reactor (tcp-crusher/make-reactor)
