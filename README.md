@@ -4,14 +4,14 @@
 
 Muutos is a [zero-dependency](https://0dependencies.dev/) [PostgreSQL](https://www.postgresql.org/) logical replication and SQL client library for Clojure.
 
+> [!CAUTION]
+> Muutos is in **alpha**. I'll avoid making breaking changes to the API to the best of my ability, but they are possible.
+
 ## Using Muutos for logical replication
 
 You give Muutos a callback function. Muutos then subscribes to a [PostgreSQL logical decoding stream](https://www.postgresql.org/docs/current/logicaldecoding.html) and calls the callback function on every logical replication message PostgreSQL sends it.
 
 Muutos uses the built-in [`pgoutput`](https://www.postgresql.org/docs/current/protocol-logical-replication.html#PROTOCOL-LOGICAL-REPLICATION) logical decoding output plugin and requires no additional dependencies on the PostgreSQL server.
-
-> [!CAUTION]
-> Muutos is in **alpha**. I'll avoid making breaking changes to the API to the best of my ability, but they are possible.
 
 ### Example
 
