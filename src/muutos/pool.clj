@@ -86,15 +86,15 @@
 
   Options:
 
-  - `:capacity` (long, default: 10)
+  - `:capacity` (`long`, default: `10`)
 
     The capacity of the pool.
 
-  - `:wait-timeout` (`java.time.Duration`, default: PT10S)
+  - `:wait-timeout` (`java.time.Duration, default: `PT10S`)
 
     The duration to wait for an available connection when borrowing.
 
-  - `:validate-after-idle` (`java.time.Duration`, default: PT0.5S)
+  - `:validate-after-idle` (`java.time.Duration, default: `PT0.5S`)
 
     When a connection has been idle for this duration, validate it upon borrow.
 
