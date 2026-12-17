@@ -13,7 +13,7 @@
     -  [`fill`](#muutos.pool/fill) - Given options, return a connection pool.
     -  [`stats`](#muutos.pool/stats) - Return a map of stats for this connection pool.
 -  [`muutos.sql-client`](#muutos.sql-client)  - SQL client.
-    -  [`array-oid`](#muutos.sql-client/array-oid) - A map of PostgreSQL array data type name (keyword) to data type OID (int4).
+    -  [`array-oid`](#muutos.sql-client/array-oid) - A map of PostgreSQL array data type name (keyword) to array data type OID (int4).
     -  [`connect`](#muutos.sql-client/connect) - Connect to a PostgreSQL database.
     -  [`create-slot`](#muutos.sql-client/create-slot) - Given a connection and a slot name (string), create a (pgoutput) logical replication slot with the given name.
     -  [`drop-slot`](#muutos.sql-client/drop-slot) - Given a connection and a slot name (string), drop the named logical replication slot.
@@ -185,8 +185,9 @@ Suitable for diagnostics, debugging, and low-throughput use cases.
 
 
 
-A map of PostgreSQL array data type name (keyword) to data type OID (int4).
-<p><sub><a href="https://github.com/eerohele/muutos/blob/main/src/muutos/sql_client.clj#L693-L760">Source</a></sub></p>
+A map of PostgreSQL array data type name (keyword) to array data type OID
+(int4).
+<p><sub><a href="https://github.com/eerohele/muutos/blob/main/src/muutos/sql_client.clj#L693-L761">Source</a></sub></p>
 
 ## <a name="muutos.sql-client/connect">`connect`</a>
 ``` clojure

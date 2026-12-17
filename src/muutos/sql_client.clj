@@ -691,7 +691,8 @@
    :yes-or-no (int 13310)})
 
 (def array-oid
-  "A map of PostgreSQL array data type name (keyword) to data type OID (int4)."
+  "A map of PostgreSQL array data type name (keyword) to array data type OID
+  (int4)."
   {:aclitem (int 1034)
    :bit (int 1561)
    :bool (int 1000)
