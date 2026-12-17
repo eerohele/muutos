@@ -149,15 +149,15 @@ Options:
 
   The capacity of the pool.
 
-- `:wait-timeout` (java.time.Duration, default: PT10S)
+- `:wait-timeout` (`java.time.Duration`, default: PT10S)
 
   The duration to wait for an available connection when borrowing.
 
-- `:validate-after-idle` (java.time.Duration, default: PT0.5S)
+- `:validate-after-idle` (`java.time.Duration`, default: PT0.5S)
 
   When a connection has been idle for this duration, validate it upon borrow.
 
-For other options, see muutos.sql-client/connect.
+For other options, see [`muutos.sql-client/connect`](#muutos.sql-client/connect).
 <p><sub><a href="https://github.com/eerohele/muutos/blob/main/src/muutos/pool.clj#L84-L193">Source</a></sub></p>
 
 ## <a name="muutos.pool/stats">`stats`</a>
