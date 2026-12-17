@@ -94,16 +94,16 @@
 (deftest settings
   (with-open [pg ($ :key-fn (fn [_table-oid attr-name] (keyword attr-name)))]
     (tx pg {:isolation-level :serializable
-                  :access-mode :read-only
-                  :deferrable-mode :deferrable}
+            :access-mode :read-only
+            :deferrable-mode :deferrable}
       (is (= [{:isolation-level "serializable"
                :read-only "on"
                :deferrable "on"}]
             (sq pg q-settings))))
 
     (tx pg {:isolation-level :repeatable-read
-                  :access-mode :read-write
-                  :deferrable-mode :not-deferrable}
+            :access-mode :read-write
+            :deferrable-mode :not-deferrable}
       (is (= [{:isolation-level "repeatable read"
                :read-only "off"
                :deferrable "off"}]
