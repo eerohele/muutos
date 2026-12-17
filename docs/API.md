@@ -3,7 +3,7 @@
     -  [`Parameter`](#muutos.codec.bin/parameter) - A Clojure/Java type that can be encoded into a <code>java.nio.ByteBuffer</code> for use as a PostgreSQL query parameter.
     -  [`decode`](#muutos.codec.bin/decode) - Given a PostgreSQL data type OID (<code>int</code>) and a <code>java.nio.ByteBuffer</code>, decode the PostgreSQL value (of the given data type) in the byte buffer into a Java data type.
     -  [`decode-cstring`](#muutos.codec.bin/decode-cstring) - Given a <code>java.nio.ByteBuffer</code>, decode a null-terminated string (aka C string) from the buffer.
-    -  [`decode-range`](#muutos.codec.bin/decode-range) - Given a PostgreSQL data type OID and a java.nio.ByteBuffer, decode a muutos.type.Range from the ByteBuffer.
+    -  [`decode-range`](#muutos.codec.bin/decode-range) - Given a PostgreSQL data type OID and a <code>java.nio.ByteBuffer</code>, decode a <code>muutos.type.Range</code> from the <code>ByteBuffer</code>.
     -  [`encode`](#muutos.codec.bin/encode) - Encode a parameter into a <code>java.nio.ByteBuffer</code>.
     -  [`encode-range`](#muutos.codec.bin/encode-range) - Encode a range into a java.nio.ByteBuffer for sending to PostgreSQL.
 -  [`muutos.codec.txt`](#muutos.codec.txt)  - Turn string representations of Postgres data types into Java data types.
@@ -76,8 +76,8 @@ string) from the buffer.
 ```
 Function.
 
-Given a PostgreSQL data type OID and a java.nio.ByteBuffer, decode a
-muutos.type.Range from the ByteBuffer.
+Given a PostgreSQL data type OID and a `java.nio.ByteBuffer`, decode a
+`muutos.type.Range` from the `ByteBuffer`.
 <p><sub><a href="https://github.com/eerohele/muutos/blob/main/src/muutos/codec/bin.clj#L360-L381">Source</a></sub></p>
 
 ## <a name="muutos.codec.bin/encode">`encode`</a>
