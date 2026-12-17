@@ -140,22 +140,11 @@ Muutos uses the built-in [`pgoutput`](https://www.postgresql.org/docs/current/pr
 ;; Fill up a new connection pool (10 connections by default).
 (def pool (pool/fill))
 
-;; Create a function that, when called with a database connection and args,
-;; returns a reducible on the query results.
-(def q
-  (sql/lq "SELECT $1 + $2 AS n"
-    ;; PostgreSQL + works on many kinds of arguments, so we must tell it which
-    ;; type of data we're going to give it.
-    {:oids [(sql/oid :int8) (sql/oid :int8)]}))
-
 ;; Borrow a connection from the pool...
 (with-open [pg (pool/borrow pool)]
-  ;; Execute query, return reducible, reduce it while xforming to get a result.
-  (into []
-    ;; Use a transducer to transform the reducible.
-    (map (fn [{:strs [n]}] (inc n)))
-    (q pg 1 2)))
-;;=> [4]
+  ;; ... and use it.
+  (sql/eq pg ["SELECT $1 + $2 AS n" 1 2]))
+;;=> [{"n" 3}]
 ```
 
 ## Documentation
