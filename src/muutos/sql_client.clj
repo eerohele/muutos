@@ -249,28 +249,29 @@
 
   Latent query.
 
-  Given a statement (string), return a clojure.lang.IFn that, given a
+  Given a statement (string), return a `clojure.lang.IFn` that, given a
   connection and parameters, returns a reducible of query results.
 
   Use when you need to repeatedly execute the same query with different
   parameters as efficiently as possible (e.g. when handling web app HTTP
   requests).
 
-  Does not interact with the PostgreSQL until the first reduction. Only then
+  Does not interact with the server until the first reduction. Only then
   parses the query string once and caches the result for repeated execution.
 
-  If the cached plan changes (e.g. because an ALTER TABLE modifies a table the
-  statement uses), Muutos automatically recreates the statement, then retries. If
-  the statement becomes invalid such that it can no longer be executed (e.g. a
-  table the statement queries is deleted), throws an exception.
+  If the cached plan changes (e.g. because an `ALTER TABLE` statement modifies
+  a table the statement uses), Muutos automatically recreates the statement,
+  then retries. If the statement becomes invalid such that it can no longer be
+  executed (e.g. a table the statement queries is deleted), throws an
+  exception.
 
   Options:
 
     - `:oids` (vector of ints)
 
       A vector of PostgreSQL data type OIDs that specify the type of each
-      parameter. The first element specifies the type of $1, the second $2, and
-      so on.
+      parameter. The first element specifies the type of `$1`, the second `$2`
+      , and so on.
 
       Required when PostgreSQL cannot infer parameter types from the query. For
       example, given the query string `SELECT $1 + $2`, PostgreSQL does not

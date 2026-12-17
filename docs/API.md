@@ -186,7 +186,7 @@ Suitable for diagnostics, debugging, and low-throughput use cases.
 
 
 A map of PostgreSQL array data type name (keyword) to data type OID (int4).
-<p><sub><a href="https://github.com/eerohele/muutos/blob/main/src/muutos/sql_client.clj#L692-L759">Source</a></sub></p>
+<p><sub><a href="https://github.com/eerohele/muutos/blob/main/src/muutos/sql_client.clj#L693-L760">Source</a></sub></p>
 
 ## <a name="muutos.sql-client/connect">`connect`</a>
 ``` clojure
@@ -292,7 +292,7 @@ Options:
 
 If true, do not persist the slot to disk and release it when the current
 session ends.
-<p><sub><a href="https://github.com/eerohele/muutos/blob/main/src/muutos/sql_client.clj#L576-L587">Source</a></sub></p>
+<p><sub><a href="https://github.com/eerohele/muutos/blob/main/src/muutos/sql_client.clj#L577-L588">Source</a></sub></p>
 
 ## <a name="muutos.sql-client/drop-slot">`drop-slot`</a>
 ``` clojure
@@ -302,7 +302,7 @@ Function.
 
 Given a connection and a slot name (string), drop the named logical
 replication slot.
-<p><sub><a href="https://github.com/eerohele/muutos/blob/main/src/muutos/sql_client.clj#L592-L596">Source</a></sub></p>
+<p><sub><a href="https://github.com/eerohele/muutos/blob/main/src/muutos/sql_client.clj#L593-L597">Source</a></sub></p>
 
 ## <a name="muutos.sql-client/emit-message">`emit-message`</a>
 ``` clojure
@@ -328,7 +328,7 @@ Options:
    Iff true, immediately flush the message into the write-ahead log.
 
    Has no effect if `:transactional?` is `true`.
-<p><sub><a href="https://github.com/eerohele/muutos/blob/main/src/muutos/sql_client.clj#L601-L621">Source</a></sub></p>
+<p><sub><a href="https://github.com/eerohele/muutos/blob/main/src/muutos/sql_client.clj#L602-L622">Source</a></sub></p>
 
 ## <a name="muutos.sql-client/eq">`eq`</a>
 ``` clojure
@@ -351,7 +351,7 @@ Execute body.
 
 If the body throws a `clojure.lang.ExceptionInfo` that indicates a PostgreSQL
 duplicate object, ignore the exception.
-<p><sub><a href="https://github.com/eerohele/muutos/blob/main/src/muutos/sql_client.clj#L561-L571">Source</a></sub></p>
+<p><sub><a href="https://github.com/eerohele/muutos/blob/main/src/muutos/sql_client.clj#L562-L572">Source</a></sub></p>
 
 ## <a name="muutos.sql-client/lq">`lq`</a>
 ``` clojure
@@ -364,35 +364,36 @@ EXPERIMENTAL.
 
 Latent query.
 
-Given a statement (string), return a clojure.lang.IFn that, given a
+Given a statement (string), return a `clojure.lang.IFn` that, given a
 connection and parameters, returns a reducible of query results.
 
 Use when you need to repeatedly execute the same query with different
 parameters as efficiently as possible (e.g. when handling web app HTTP
 requests).
 
-Does not interact with the PostgreSQL until the first reduction. Only then
+Does not interact with the server until the first reduction. Only then
 parses the query string once and caches the result for repeated execution.
 
-If the cached plan changes (e.g. because an ALTER TABLE modifies a table the
-statement uses), Muutos automatically recreates the statement, then retries. If
-the statement becomes invalid such that it can no longer be executed (e.g. a
-table the statement queries is deleted), throws an exception.
+If the cached plan changes (e.g. because an `ALTER TABLE` statement modifies
+a table the statement uses), Muutos automatically recreates the statement,
+then retries. If the statement becomes invalid such that it can no longer be
+executed (e.g. a table the statement queries is deleted), throws an
+exception.
 
 Options:
 
   - `:oids` (vector of ints)
 
     A vector of PostgreSQL data type OIDs that specify the type of each
-    parameter. The first element specifies the type of $1, the second $2, and
-    so on.
+    parameter. The first element specifies the type of `$1`, the second `$2`
+    , and so on.
 
     Required when PostgreSQL cannot infer parameter types from the query. For
     example, given the query string `SELECT $1 + $2`, PostgreSQL does not
     know whether you want to sum int4s, int8s, float4s, or something else.
 
     See also [`muutos.sql-client/oid`](#muutos.sql-client/oid) and [`muutos.sql-client/array-oid`](#muutos.sql-client/array-oid).
-<p><sub><a href="https://github.com/eerohele/muutos/blob/main/src/muutos/sql_client.clj#L247-L413">Source</a></sub></p>
+<p><sub><a href="https://github.com/eerohele/muutos/blob/main/src/muutos/sql_client.clj#L247-L414">Source</a></sub></p>
 
 ## <a name="muutos.sql-client/oid">`oid`</a>
 
@@ -400,7 +401,7 @@ Options:
 
 
 A map of PostgreSQL data type name (keyword) to data type OID (int4).
-<p><sub><a href="https://github.com/eerohele/muutos/blob/main/src/muutos/sql_client.clj#L623-L690">Source</a></sub></p>
+<p><sub><a href="https://github.com/eerohele/muutos/blob/main/src/muutos/sql_client.clj#L624-L691">Source</a></sub></p>
 
 ## <a name="muutos.sql-client/sq">`sq`</a>
 ``` clojure
@@ -412,7 +413,7 @@ Given a connection and a query string, run a simple query.
 
 Simple queries do not support parameter placeholders. They can only be used
 with trusted inputs.
-<p><sub><a href="https://github.com/eerohele/muutos/blob/main/src/muutos/sql_client.clj#L421-L498">Source</a></sub></p>
+<p><sub><a href="https://github.com/eerohele/muutos/blob/main/src/muutos/sql_client.clj#L422-L499">Source</a></sub></p>
 
 ## <a name="muutos.sql-client/tx">`tx`</a>
 ``` clojure
@@ -434,7 +435,7 @@ Options:
   - `:deferrable-mode` (one of `#{:deferrable :not-deferrable}`)
 
 For more information on the options, see https://www.postgresql.org/docs/current/sql-set-transaction.html.
-<p><sub><a href="https://github.com/eerohele/muutos/blob/main/src/muutos/sql_client.clj#L517-L559">Source</a></sub></p>
+<p><sub><a href="https://github.com/eerohele/muutos/blob/main/src/muutos/sql_client.clj#L518-L560">Source</a></sub></p>
 
 -----
 # <a name="muutos.subscriber">muutos.subscriber</a>
