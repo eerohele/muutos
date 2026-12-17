@@ -8,7 +8,7 @@
     -  [`encode-range`](#muutos.codec.bin/encode-range) - Encode a range into a java.nio.ByteBuffer for sending to PostgreSQL.
 -  [`muutos.codec.txt`](#muutos.codec.txt)  - Turn string representations of Postgres data types into Java data types.
     -  [`decode`](#muutos.codec.txt/decode) - Given a PostgreSQL data type OID (<code>int</code>) and a string representing that data type, parse the string into a Java data type.
--  [`muutos.pool`](#muutos.pool) 
+-  [`muutos.pool`](#muutos.pool)  - A database connection pool.
     -  [`borrow`](#muutos.pool/borrow) - Borrow a connection from the pool.
     -  [`fill`](#muutos.pool/fill) - Given options, return a connection pool.
     -  [`stats`](#muutos.pool/stats) - Return a map of stats for this connection pool.
@@ -23,7 +23,7 @@
     -  [`lq`](#muutos.sql-client/lq) - EXPERIMENTAL.
     -  [`oid`](#muutos.sql-client/oid) - A map of PostgreSQL data type name (keyword) to data type OID (int4).
     -  [`sq`](#muutos.sql-client/sq) - Given a connection and a query string, run a simple query.
-    -  [`transact`](#muutos.sql-client/transact) - EXPERIMENTAL.
+    -  [`tx`](#muutos.sql-client/tx) - EXPERIMENTAL.
 -  [`muutos.subscriber`](#muutos.subscriber)  - Subscribe to a PostgreSQL logical replication stream.
     -  [`connect`](#muutos.subscriber/connect) - Given the name of a logical replication slot (ident or string) and options, subscribe to a PostgreSQL logical replication stream.
     -  [`flow-controlling-executor`](#muutos.subscriber/flow-controlling-executor) - Return a single-thread <code>java.util.concurrent.ExecutorService</code> that runs off a non-fair, bounded queue and exerts backpressure when saturated.
@@ -121,6 +121,7 @@ type, parse the string into a Java data type.
 # <a name="muutos.pool">muutos.pool</a>
 
 
+A database connection pool.
 
 
 
@@ -132,7 +133,7 @@ type, parse the string into a Java data type.
 Function.
 
 Borrow a connection from the pool.
-<p><sub><a href="https://github.com/eerohele/muutos/blob/main/src/muutos/pool.clj#L18-L18">Source</a></sub></p>
+<p><sub><a href="https://github.com/eerohele/muutos/blob/main/src/muutos/pool.clj#L19-L19">Source</a></sub></p>
 
 ## <a name="muutos.pool/fill">`fill`</a>
 ``` clojure
@@ -157,7 +158,7 @@ Options:
   When a connection has been idle for this duration, validate it upon borrow.
 
 For other options, see muutos.sql-client/connect.
-<p><sub><a href="https://github.com/eerohele/muutos/blob/main/src/muutos/pool.clj#L83-L192">Source</a></sub></p>
+<p><sub><a href="https://github.com/eerohele/muutos/blob/main/src/muutos/pool.clj#L84-L193">Source</a></sub></p>
 
 ## <a name="muutos.pool/stats">`stats`</a>
 ``` clojure
@@ -166,7 +167,7 @@ For other options, see muutos.sql-client/connect.
 Function.
 
 Return a map of stats for this connection pool.
-<p><sub><a href="https://github.com/eerohele/muutos/blob/main/src/muutos/pool.clj#L19-L19">Source</a></sub></p>
+<p><sub><a href="https://github.com/eerohele/muutos/blob/main/src/muutos/pool.clj#L20-L20">Source</a></sub></p>
 
 -----
 # <a name="muutos.sql-client">muutos.sql-client</a>
@@ -185,7 +186,7 @@ Suitable for diagnostics, debugging, and low-throughput use cases.
 
 
 A map of PostgreSQL array data type name (keyword) to data type OID (int4).
-<p><sub><a href="https://github.com/eerohele/muutos/blob/main/src/muutos/sql_client.clj#L695-L762">Source</a></sub></p>
+<p><sub><a href="https://github.com/eerohele/muutos/blob/main/src/muutos/sql_client.clj#L692-L759">Source</a></sub></p>
 
 ## <a name="muutos.sql-client/connect">`connect`</a>
 ``` clojure
@@ -291,7 +292,7 @@ Options:
 
 If true, do not persist the slot to disk and release it when the current
 session ends.
-<p><sub><a href="https://github.com/eerohele/muutos/blob/main/src/muutos/sql_client.clj#L579-L590">Source</a></sub></p>
+<p><sub><a href="https://github.com/eerohele/muutos/blob/main/src/muutos/sql_client.clj#L576-L587">Source</a></sub></p>
 
 ## <a name="muutos.sql-client/drop-slot">`drop-slot`</a>
 ``` clojure
@@ -301,7 +302,7 @@ Function.
 
 Given a connection and a slot name (string), drop the named logical
 replication slot.
-<p><sub><a href="https://github.com/eerohele/muutos/blob/main/src/muutos/sql_client.clj#L595-L599">Source</a></sub></p>
+<p><sub><a href="https://github.com/eerohele/muutos/blob/main/src/muutos/sql_client.clj#L592-L596">Source</a></sub></p>
 
 ## <a name="muutos.sql-client/emit-message">`emit-message`</a>
 ``` clojure
@@ -327,7 +328,7 @@ Options:
    Iff true, immediately flush the message into the write-ahead log.
 
    Has no effect if `:transactional?` is `true`.
-<p><sub><a href="https://github.com/eerohele/muutos/blob/main/src/muutos/sql_client.clj#L604-L624">Source</a></sub></p>
+<p><sub><a href="https://github.com/eerohele/muutos/blob/main/src/muutos/sql_client.clj#L601-L621">Source</a></sub></p>
 
 ## <a name="muutos.sql-client/eq">`eq`</a>
 ``` clojure
@@ -350,7 +351,7 @@ Execute body.
 
 If the body throws a `clojure.lang.ExceptionInfo` that indicates a PostgreSQL
 duplicate object, ignore the exception.
-<p><sub><a href="https://github.com/eerohele/muutos/blob/main/src/muutos/sql_client.clj#L564-L574">Source</a></sub></p>
+<p><sub><a href="https://github.com/eerohele/muutos/blob/main/src/muutos/sql_client.clj#L561-L571">Source</a></sub></p>
 
 ## <a name="muutos.sql-client/lq">`lq`</a>
 ``` clojure
@@ -399,7 +400,7 @@ Options:
 
 
 A map of PostgreSQL data type name (keyword) to data type OID (int4).
-<p><sub><a href="https://github.com/eerohele/muutos/blob/main/src/muutos/sql_client.clj#L626-L693">Source</a></sub></p>
+<p><sub><a href="https://github.com/eerohele/muutos/blob/main/src/muutos/sql_client.clj#L623-L690">Source</a></sub></p>
 
 ## <a name="muutos.sql-client/sq">`sq`</a>
 ``` clojure
@@ -413,9 +414,9 @@ Simple queries do not support parameter placeholders. They can only be used
 with trusted inputs.
 <p><sub><a href="https://github.com/eerohele/muutos/blob/main/src/muutos/sql_client.clj#L421-L498">Source</a></sub></p>
 
-## <a name="muutos.sql-client/transact">`transact`</a>
+## <a name="muutos.sql-client/tx">`tx`</a>
 ``` clojure
-(transact connection & body)
+(tx connection & body)
 ```
 Macro.
 
@@ -426,9 +427,6 @@ literal), and a body, execute the body inside a transaction.
 
 If the body throws, roll back the transaction, else commit.
 
-Using a connection other than the one you pass as an argument in the body is
-undefined behavior.
-
 Options:
 
   - `:isolation-level` (one of `#{:serializable :repeatable-read :read-committed :read-uncommitted}`)
@@ -436,7 +434,7 @@ Options:
   - `:deferrable-mode` (one of `#{:deferrable :not-deferrable}`)
 
 For more information on the options, see https://www.postgresql.org/docs/current/sql-set-transaction.html.
-<p><sub><a href="https://github.com/eerohele/muutos/blob/main/src/muutos/sql_client.clj#L517-L562">Source</a></sub></p>
+<p><sub><a href="https://github.com/eerohele/muutos/blob/main/src/muutos/sql_client.clj#L517-L559">Source</a></sub></p>
 
 -----
 # <a name="muutos.subscriber">muutos.subscriber</a>
