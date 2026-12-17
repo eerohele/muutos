@@ -1,8 +1,8 @@
-(ns muutos.sql-client.transact-test
+(ns muutos.sql-client.tx-test
   (:require [clojure.test :refer [deftest is use-fixtures]]
             [cognitect.anomalies :as-alias anomalies]
             [matcher-combinators.test]
-            [muutos.sql-client :refer [connect eq sq transact] :as sql]
+            [muutos.sql-client :refer [connect eq sq tx] :as sql]
             [muutos.error :as-alias error]
             [muutos.pool :as pool]
             [muutos.type])
@@ -48,7 +48,7 @@
     (eq pg-1 ["INSERT INTO accounts VALUES ($1, $2, $3), ($4, $5, $6)" "Alice" "HQ" 200.00M "Bob" "Downtown" 300.00M])
 
     ;; https://www.postgresql.org/docs/current/tutorial-transactions.html
-    (transact pg-1
+    (tx pg-1
       ;; Deduct $100 from Alice's account.
       (eq pg-1 ["UPDATE accounts SET balance = balance - $2 WHERE name = $1" "Alice" 100.00M])
 
@@ -93,7 +93,7 @@
 
 (deftest settings
   (with-open [pg ($ :key-fn (fn [_table-oid attr-name] (keyword attr-name)))]
-    (transact pg {:isolation-level :serializable
+    (tx pg {:isolation-level :serializable
                   :access-mode :read-only
                   :deferrable-mode :deferrable}
       (is (= [{:isolation-level "serializable"
@@ -101,7 +101,7 @@
                :deferrable "on"}]
             (sq pg q-settings))))
 
-    (transact pg {:isolation-level :repeatable-read
+    (tx pg {:isolation-level :repeatable-read
                   :access-mode :read-write
                   :deferrable-mode :not-deferrable}
       (is (= [{:isolation-level "repeatable read"
@@ -109,18 +109,18 @@
                :deferrable "off"}]
             (sq pg q-settings))))
 
-    (transact pg {:isolation-level :read-committed}
+    (tx pg {:isolation-level :read-committed}
       (is (match? [{:isolation-level "read committed"}]
             (sq pg q-settings))))
 
-    (transact pg {:isolation-level :read-uncommitted}
+    (tx pg {:isolation-level :read-uncommitted}
       (is (match? [{:isolation-level "read uncommitted"}]
             (sq pg q-settings))))))
 
 (deftest no-commit-on-exception
   (with-open [pg ($)]
     (regardless
-      (transact pg
+      (tx pg
         (sq pg "CREATE TABLE t (a int)")
         (sq pg "INSERT INTO t VALUES (1)")
         (throw (Exception.))))
@@ -138,7 +138,7 @@
   (with-open [pool (pool/fill :capacity 1 :database "test" :port 5432)
               pg (pool/borrow pool)]
     (regardless
-      (transact pg
+      (tx pg
         (sq pg "CREATE TABLE t (a int)")
         (sq pg "INSERT INTO t VALUES (1)")
         (throw (Exception.))))

@@ -514,7 +514,7 @@
   (sq pg "SELECT * FROM pg_type")
   ,,,)
 
-(defmacro transact
+(defmacro tx
   "EXPERIMENTAL.
 
   Given a connection, an optional options map (which must be a compile-time

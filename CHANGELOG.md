@@ -69,9 +69,9 @@ All notable changes to this project will be documented in this file. This change
 
   `lq` stands for "latent query". Latent queries are a way execute the same statement with (potentially) different parameters with maximum performance by parsing the statement only once, then re-executing the parsed statement.
 
-- Add **experimental** `muutos.sql-client/transact` macro.
+- Add **experimental** `muutos.sql-client/tx` macro.
 
-  To execute multiple statements inside a transaction, use the `transact` macro.
+  To execute multiple statements inside a transaction, use the `tx` macro.
 
 - Optimize SQL client by improving buffering
 
