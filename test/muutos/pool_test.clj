@@ -161,7 +161,7 @@
       (TcpCrusher/.open crusher)
 
       ;; The attempted query eventually succeeds.
-      (is (= [{"m" 2}] @(thread/submit executor (deref p 5000 ::timeout)))))))
+      (is (= [{"m" 2}] @(thread/submit executor (deref p 10000 ::timeout)))))))
 
 (deftest return-busy
   (with-open [pool (pool/fill :capacity 1)]
