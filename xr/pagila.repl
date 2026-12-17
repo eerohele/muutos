@@ -3,7 +3,7 @@
 (require '[cognitect.transcriptor :as xr])
 
 (import '(java.lang AutoCloseable))
-(import '(java.time Duration))
+(import '(java.time Duration Instant))
 
 (require '[matcher-combinators.standalone :refer [match]])
 
@@ -224,3 +224,84 @@
 (async/>!! ack-chan ::ack)
 (Thread/sleep (Duration/.multipliedBy ack-interval 2))
 (assert (> (server-lsn pg) *3))
+
+;; Extended query pipelining
+(eq pg
+  ["SELECT c.customer_id, c.first_name, c.last_name, c.email, a.address, ci.city
+    FROM customer c
+    JOIN address a USING (address_id)
+    JOIN city ci USING (city_id)
+    WHERE c.customer_id = $1" 148]
+
+  ["SELECT r.rental_id, r.rental_date, f.title
+    FROM rental r
+    JOIN inventory i USING (inventory_id)
+    JOIN film f USING (film_id)
+    WHERE r.customer_id = $1
+    ORDER BY r.rental_date DESC
+    LIMIT 10" 148]
+
+  ["SELECT sum(amount) AS total_spent, count(*) AS payments
+    FROM payment
+    WHERE customer_id = $1" 148]
+
+  ["SELECT cat.name, count(*) AS rentals
+    FROM rental r
+    JOIN inventory i USING (inventory_id)
+    JOIN film_category fc USING (film_id)
+    JOIN category cat USING (category_id)
+    WHERE r.customer_id = $1
+    GROUP BY cat.name
+    ORDER BY rentals DESC
+    LIMIT 3" 148]
+
+  ["SELECT r.rental_id, f.title, r.rental_date
+    FROM rental r
+    JOIN inventory i USING (inventory_id)
+    JOIN film f USING (film_id)
+    WHERE r.customer_id = $1 AND r.return_date IS NULL" 148])
+
+(match
+  [[{:customer_id 148
+     :first_name "ELEANOR"
+     :last_name "HUNT"
+     :email "ELEANOR.HUNT@sakilacustomer.org"
+     :address "1952 Pune Lane"
+     :city "Saint-Denis"}]
+   [{:rental_id 86043
+     :rental_date (Instant/parse "2026-05-28T10:19:11.546525Z")
+     :title "AFFAIR PREJUDICE"}
+    {:rental_id 83223
+     :rental_date (Instant/parse "2026-02-07T03:37:28.076082Z")
+     :title "CAPER MOTIONS"}
+    {:rental_id 81296
+     :rental_date (Instant/parse "2025-11-21T00:30:22.755751Z")
+     :title "WHALE BIKINI"}
+    {:rental_id 80206
+     :rental_date (Instant/parse "2025-10-06T14:07:02.083268Z")
+     :title "LONELY ELEPHANT"}
+    {:rental_id 80116
+     :rental_date (Instant/parse "2025-10-03T22:29:20.489841Z")
+     :title "OTHERS SOUP"}
+    {:rental_id 79076
+     :rental_date (Instant/parse "2025-08-21T03:47:29.807873Z")
+     :title "GRINCH MASSAGE"}
+    {:rental_id 76557
+     :rental_date (Instant/parse "2025-05-16T07:08:57.473413Z")
+     :title "SMOKING BARBARELLA"}
+    {:rental_id 76248
+     :rental_date (Instant/parse "2025-05-05T18:42:55.893673Z")
+     :title "WESTWARD SEABISCUIT"}
+    {:rental_id 74000
+     :rental_date (Instant/parse "2025-02-03T06:43:55.998670Z")
+     :title "MOCKINGBIRD HOLLYWOOD"}
+    {:rental_id 71822
+     :rental_date (Instant/parse "2024-11-04T13:44:10.560219Z")
+     :title "EVERYONE CRAFT"}]
+   [{:total_spent 298.24M
+     :payments 76}]
+   [{:name "Drama" :rentals 18}
+    {:name "New" :rentals 18}
+    {:name "Documentary" :rentals 17}]
+   []]
+  *1)
