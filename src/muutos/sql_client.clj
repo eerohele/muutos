@@ -522,9 +522,6 @@
 
   If the body throws, roll back the transaction, else commit.
 
-  Using a connection other than the one you pass as an argument in the body is
-  undefined behavior.
-
   Options:
 
     - `:isolation-level` (one of `#{:serializable :repeatable-read :read-committed :read-uncommitted}`)
