@@ -110,6 +110,35 @@
     (is (= [{"n" 1}] (eq pg ["SELECT $1 AS n" 1 2]))
       "Extra parameters")))
 
+(deftest ^:integration pipelining
+  (with-open [pg (connect-test)]
+    ;; One-query pipeline
+    (is (= [{"n" 1}] (eq pg ["SELECT $1 AS n" 1])))
+
+    ;; Two-query pipeline
+    (is (= [[{"n" 1}] [{"n" 2}]]
+          (eq pg
+            ["SELECT $1 AS n" 1]
+            ["SELECT $1 AS n" 2])))
+
+    ;; Three-query pipeline
+    (is (= [[{"n" 1}] [{"n" 2}] [{"n" 3}]]
+          (eq pg
+            ["SELECT $1 AS n" 1]
+            ["SELECT $1 AS n" 2]
+            ["SELECT $1 AS n" 3])))
+
+    ;; Bad query after successful queries that mutate database state
+    (is (thrown-match? {:cause :undefined-table :error-code "42P01"}
+          (eq pg
+            ["CREATE TABLE t (n INT)"]
+            ["INSERT INTO t (n) VALUES ($1)" 1]
+            ["SELECT FROM u"])))
+
+    ;; Mutations did not stick
+    (is (thrown-match? {:cause :undefined-table :error-code "42P01"}
+          (eq pg ["SELECT * FROM t"] ["SELECT $1 AS n" 2])))))
+
 (defn eq1 [pg attr-name qvec]
   (-> (eq pg qvec) first (get attr-name)))
 
