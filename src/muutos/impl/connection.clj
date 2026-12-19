@@ -377,7 +377,7 @@
           (with-meta connection session)))
       (catch ConnectException ex
         (Socket/.close socket)
-        (anomaly! "Connection refused" ::anomalies/unavailable {:host host :port port} ex))
+        (anomaly! (ex-message ex) ::anomalies/unavailable {:host host :port port} ex))
       (catch ExceptionInfo ex
         (throw ex))
       (catch Exception ex
