@@ -15,13 +15,16 @@
   (= :match (:match/result v)))
 
 (import '(java.lang AutoCloseable))
-(require '[muutos.sql-client :refer [connect create-slot drop-slot eq]])
+(require '[muutos.sql-client :refer [connect create-slot eq sq]])
 
 (def pg (connect))
 (xr/on-exit #(AutoCloseable/.close pg))
 
 (create-slot pg "toast_slot")
-(xr/on-exit #(drop-slot pg "toast_slot"))
+
+(xr/on-exit
+  #(with-open [pg (connect :replication :database)]
+     (sq pg "DROP_REPLICATION_SLOT toast_slot WAIT")))
 
 (eq pg ["CREATE PUBLICATION toast_publication FOR ALL TABLES"])
 (xr/on-exit #(eq pg ["DROP PUBLICATION toast_publication"]))
