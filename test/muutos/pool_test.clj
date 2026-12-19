@@ -11,7 +11,7 @@
   (:import (clojure.lang ExceptionInfo)
            (java.time Duration)
            (java.util ArrayList)
-           (java.util.concurrent ArrayBlockingQueue BlockingQueue Executors)
+           (java.util.concurrent ArrayBlockingQueue BlockingQueue CountDownLatch Executors)
            (org.netcrusher.tcp TcpCrusher)))
 
 (set! *warn-on-reflection* true)
@@ -119,7 +119,8 @@
                      :port 10080
                      :capacity 1
                      ;; Validate connection on each borrow.
-                     :validate-after-idle (Duration/ofSeconds 0))]
+                     :validate-after-idle (Duration/ofSeconds 0)
+                     :retry/max-retries 0)]
 
     (is (= [{"n" 1}] (with-open [pg (pool/borrow pool)]
                        (sql/eq pg ["SELECT $1 AS n" 1]))))
@@ -150,18 +151,26 @@
     ;; Close TCP connection.
     (TcpCrusher/.close crusher)
 
-    (let [p (promise)]
+    (let [latch (CountDownLatch. 1)
+          p (promise)]
       ;; While the connection is closed, attempt a query.
       (thread/execute executor
-        (deliver p
-          (with-open [pg (pool/borrow pool)]
-            (sql/eq pg ["SELECT $1 AS m" 2]))))
+        (CountDownLatch/.countDown latch)
+        (let [result (with-open [pg (pool/borrow pool)]
+                       (sql/eq pg ["SELECT $1 AS m" 2]))]
+          (deliver p result)))
+
+      ;; Wait for the latch to open before reopening the connection.
+      (CountDownLatch/.await latch)
+
+      ;; Wait for a spell to ensure that Muutos has sent off the query.
+      (Thread/sleep 150)
 
       ;; Reopen connection.
       (TcpCrusher/.open crusher)
 
       ;; The attempted query eventually succeeds.
-      (is (= [{"m" 2}] @(thread/submit executor (deref p 10000 ::timeout)))))))
+      (is (= [{"m" 2}] @(thread/submit executor (deref p 5000 ::timeout)))))))
 
 (deftest return-busy
   (with-open [pool (pool/fill :capacity 1)]

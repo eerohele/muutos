@@ -11,6 +11,16 @@
   ([msg category data cause]
    `(throw (ex-info ~msg (merge ~data {::anomalies/category ~category}) ~cause))))
 
+(defn retryable?
+  "Given an exception, return true if the exception indicates that the operation
+  that threw the exception is retryable."
+  [ex]
+  (boolean
+    (#{::anomalies/unavailable
+       ::anomalies/interrupted
+       ::anomalies/busy}
+     (-> ex ex-data ::anomalies/category))))
+
 (comment
   (anomaly! "Boom!" ::anomalies/fault)
   (anomaly! "Boom!" ::anomalies/fault {:extra :data})

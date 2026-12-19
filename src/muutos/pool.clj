@@ -3,7 +3,8 @@
   (:require [cognitect.anomalies :as-alias anomalies]
             [muutos.impl.anomaly :refer [anomaly!]]
             [muutos.impl.connection :as connection :refer [Connection]]
-            [muutos.impl.lockable :as lockable :refer [Lockable with-lock]])
+            [muutos.impl.lockable :as lockable :refer [Lockable with-lock]]
+            [muutos.impl.resilience :refer [with-retry]])
   (:import (clojure.lang Ratio)
            (java.lang AutoCloseable)
            (java.time Duration)
@@ -23,9 +24,17 @@
   (or (BlockingDeque/.pollFirst q (Duration/.toNanos wait-timeout) TimeUnit/NANOSECONDS)
     (anomaly! "Timed out leasing connection from pool" ::anomalies/unavailable)))
 
-(defn ^:private supplant [connection options]
+(defn ^:private supplant
+  [connection {:retry/keys [^long max-retries ^long base-delay-ms ^long cap-ms]
+               :or {max-retries 10
+                    base-delay-ms 100
+                    cap-ms 10000}
+               :as options}]
   (try
-    (connection/open options)
+    (with-retry {:max-retries max-retries
+                 :base-delay-ms base-delay-ms
+                 :cap-ms cap-ms}
+      (connection/open options))
     (finally
       (AutoCloseable/.close connection))))
 
@@ -46,8 +55,6 @@
 
 (defn ^:private pick-connection
   [q lock {:keys [wait-timeout validate-after-idle]
-           :or {wait-timeout (Duration/ofSeconds 10)
-                validate-after-idle (Duration/ofMillis 500)}
            :as options}]
 
   (ReentrantLock/.lock lock)
@@ -81,6 +88,11 @@
 
       (when success? (recur (inc n))))))
 
+(def ^:private default-options
+  {:capacity 10
+   :wait-timeout (Duration/ofSeconds 10)
+   :validate-after-idle (Duration/ofMillis 500)})
+
 (defn fill
   "Given options, return a connection pool.
 
@@ -94,13 +106,16 @@
 
     The duration to wait for an available connection when borrowing.
 
+    Muutos may overshoot the timeout if the connection Muutos gets from the
+    pool is dead and must be replaced.
+
   - `:validate-after-idle` (`java.time.Duration, default: `PT0.5S`)
 
     When a connection has been idle for this duration, validate it upon borrow.
 
   For other options, see `muutos.sql-client/connect`."
   ^AutoCloseable [& {:as options}]
-  (let [{:keys [capacity] :as options} (merge connection/default-options {:capacity 10} options)
+  (let [{:keys [capacity] :as options} (merge connection/default-options default-options options)
         connection-lock (ReentrantLock.)
         close-lock (ReentrantLock.)
         q (LinkedBlockingDeque. ^int capacity)
