@@ -18,7 +18,7 @@
 (defn matches? [v]
   (= :match (:match/result v)))
 
-(require '[muutos.sql-client :refer [connect eq create-slot drop-slot]])
+(require '[muutos.sql-client :refer [connect create-slot eq sq]])
 
 (def pg (connect :key-fn (fn [_ attr-name] (keyword attr-name))))
 (xr/on-exit #(AutoCloseable/.close pg))
@@ -29,7 +29,10 @@
 (eq pg ["CREATE PUBLICATION pagila FOR ALL TABLES"])
 (xr/on-exit #(eq pg ["DROP PUBLICATION pagila"]))
 (create-slot pg "pagila")
-(xr/on-exit #(drop-slot pg "pagila"))
+
+(xr/on-exit
+  #(with-open [pg (connect :replication :database)]
+     (sq pg "DROP_REPLICATION_SLOT pagila WAIT")))
 
 (def q-current-lsn
   "SELECT confirmed_flush_lsn
