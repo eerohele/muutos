@@ -5,7 +5,7 @@
     -  [`decode-cstring`](#muutos.codec.bin/decode-cstring) - Given a <code>java.nio.ByteBuffer</code>, decode a null-terminated string (aka C string) from the buffer.
     -  [`decode-range`](#muutos.codec.bin/decode-range) - Given a PostgreSQL data type OID and a <code>java.nio.ByteBuffer</code>, decode a <code>muutos.type.Range</code> from the <code>ByteBuffer</code>.
     -  [`encode`](#muutos.codec.bin/encode) - Encode a parameter into a <code>java.nio.ByteBuffer</code>.
-    -  [`encode-range`](#muutos.codec.bin/encode-range) - Encode a range into a java.nio.ByteBuffer for sending to PostgreSQL.
+    -  [`encode-range`](#muutos.codec.bin/encode-range) - Encode a range into a <code>java.nio.ByteBuffer</code> for sending to PostgreSQL.
 -  [`muutos.codec.txt`](#muutos.codec.txt)  - Turn string representations of Postgres data types into Java data types.
     -  [`decode`](#muutos.codec.txt/decode) - Given a PostgreSQL data type OID (<code>int</code>) and a string representing that data type, parse the string into a Java data type.
 -  [`muutos.pool`](#muutos.pool)  - A database connection pool.
@@ -95,7 +95,7 @@ Encode a parameter into a `java.nio.ByteBuffer`.
 ```
 Function.
 
-Encode a range into a java.nio.ByteBuffer for sending to PostgreSQL.
+Encode a range into a `java.nio.ByteBuffer` for sending to PostgreSQL.
 <p><sub><a href="https://github.com/eerohele/muutos/blob/main/src/muutos/codec/bin.clj#L767-L791">Source</a></sub></p>
 
 -----
@@ -271,12 +271,12 @@ Options:
 
       :key-fn (fn [_table-oid attr-name] (keyword attr-name))
 
-- `:socket-timeout` (`java.time.Duration`, default: PT0S)
+- `:socket-timeout` (`java.time.Duration`, default: "PT0S")
 
   The `SO_TIMEOUT` value of the of the socket connection. A zero duration
   means infinite timeout.
 
-- `:connect-timeout` (`java.time.Duration`, default: PT0S)
+- `:connect-timeout` (`java.time.Duration`, default: "PT10S")
 
   TCP connection timeout value. A zero duration means infinite timeout.
 <p><sub><a href="https://github.com/eerohele/muutos/blob/main/src/muutos/sql_client.clj#L24-L108">Source</a></sub></p>

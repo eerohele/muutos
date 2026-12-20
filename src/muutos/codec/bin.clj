@@ -765,7 +765,7 @@
     (doto bb .flip)))
 
 (defn encode-range
-  "Encode a range into a java.nio.ByteBuffer for sending to PostgreSQL."
+  "Encode a range into a `java.nio.ByteBuffer` for sending to PostgreSQL."
   [lower-bound
    lower-bound-inclusive?
    upper-bound
