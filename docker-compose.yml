@@ -1,4 +1,14 @@
 services:
+  tc:
+    build:
+      dockerfile_inline: |
+        FROM alpine:3.21
+        RUN apk add --no-cache iproute2-tc
+    profiles: ["chaos"]
+    network_mode: "service:pg-src"
+    cap_add:
+      - NET_ADMIN
+    entrypoint: ["tc"]
   pg-src:
     image: postgres:17
     environment:
