@@ -155,3 +155,7 @@ Muutos uses the built-in [`pgoutput`](https://www.postgresql.org/docs/current/pr
 ## Acknowledgements
 
 - Emil Lenngren for [the invaluable Npgsql data type reference](https://www.npgsql.org/dev/types.html).
+
+## AI policy
+
+No code or documentation in this project has been or will be AI-generated.
