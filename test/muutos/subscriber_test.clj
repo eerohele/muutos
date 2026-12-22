@@ -100,17 +100,16 @@
     x))
 
 (defn poll
-  ([q] (poll q 5 :seconds))
-  ([q amount] (poll q amount :seconds))
-  ([q amount unit]
-   (let [{:keys [type] :as msg} (BlockingQueue/.poll q amount
-                                  (case unit
-                                    :millis TimeUnit/MILLISECONDS
-                                    :seconds TimeUnit/SECONDS
-                                    :minutes TimeUnit/MINUTES))]
-     (cond-> msg
-       (= :message type)
-       (update :content utf8-str)))))
+  [q & {:keys [amount unit xform-content]
+        :or {amount 5 unit :seconds xform-content utf8-str}}]
+  (let [{:keys [type] :as msg} (BlockingQueue/.poll q amount
+                                 (case unit
+                                   :millis TimeUnit/MILLISECONDS
+                                   :seconds TimeUnit/SECONDS
+                                   :minutes TimeUnit/MINUTES))]
+    (cond-> msg
+      (= :message type)
+      (update :content xform-content))))
 
 (defn q-handler [q]
   (fn handle
@@ -867,7 +866,7 @@
                      :segment :first}
               (poll q)))
 
-        (is (match? (message "prefix" bytes-1) (poll q)))
+        (is (match? (message "prefix" bytes-1) (poll q :xform-content identity)))
         (is (match? {:type :stream-stop} (poll q)))
 
         (eq client ["COMMIT"])
@@ -877,7 +876,7 @@
                      :segment :other}
               (poll q 1 :seconds)))
 
-        (is (match? (message "prefix" bytes-2) (poll q)))
+        (is (match? (message "prefix" bytes-2) (poll q :xform-content identity)))
         (is (match? {:type :stream-stop} (poll q)))
         (is (match? {:type :stream-commit
                      :xid int?
@@ -892,7 +891,7 @@
 
       (with-open [_sub (connect "s" :port 5435 :handler (q-handler q))]
         (is (match? begin (poll q)))
-        (is (match? (message "prefix" (byte-array [65])) (poll q)))
+        (is (match? (message "prefix" (byte-array [65])) (poll q :xform-content identity)))
         (is (match? commit (poll q)))))))
 
 (deftest ^:integration transaction-streaming-abort
@@ -920,7 +919,7 @@
                      :segment :first}
               (poll q)))
 
-        (is (match? (message "prefix" bytes-1) (poll q)))
+        (is (match? (message "prefix" bytes-1) (poll q :xform-content identity)))
 
         (is (match? {:type :stream-stop} (poll q)))
 
@@ -935,7 +934,7 @@
 
       (with-open [_sub (connect "s" :port 5435 :handler (q-handler q))]
         (is (match? begin (poll q)))
-        (is (match? (message "prefix" (byte-array [65])) (poll q)))
+        (is (match? (message "prefix" (byte-array [65])) (poll q :xform-content identity)))
         (is (match? commit (poll q)))))))
 
 (deftest ^:integration transaction-streaming-parallel-abort
@@ -963,7 +962,7 @@
                      :segment :first}
               (poll q)))
 
-        (is (match? (message "prefix" bytes-1) (poll q)))
+        (is (match? (message "prefix" bytes-1) (poll q :xform-content identity)))
 
         (is (match? {:type :stream-stop} (poll q)))
 
@@ -980,7 +979,7 @@
 
       (with-open [_sub (connect "s" :port 5435 :handler (q-handler q))]
         (is (match? begin (poll q)))
-        (is (match? (message "prefix" (byte-array [65])) (poll q)))
+        (is (match? (message "prefix" (byte-array [65])) (poll q :xform-content identity)))
         (is (match? commit (poll q)))))))
 
 (deftest ^:integration create-alter-insert-update-delete-truncate
