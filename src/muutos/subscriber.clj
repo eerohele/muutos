@@ -296,22 +296,26 @@
                           :protocol-version (:protocol-version options)
                           :sql-client sql-client
                           :key-fn key-fn
-                          :ack-fn (fn [lsn] (swap! lsn-flush-state assoc :unflushed-lsn lsn))}
+                          :ack-fn (fn [lsn]
+                                    (when-not (realized? exit-signal)
+                                      (swap! lsn-flush-state assoc :unflushed-lsn lsn)))}
                          (fn
                            ([msg]
                             (thread/execute exec-handler
-                              (try
-                                (handler msg)
-                                (catch Throwable ex
-                                  (log :error ::handler-exception {:ex (Throwable->map ex)})
-                                  (deliver exit-signal ex)))))
+                              (when-not (realized? exit-signal)
+                                (try
+                                  (handler msg)
+                                  (catch Throwable ex
+                                    (log :error ::handler-exception {:ex (Throwable->map ex)})
+                                    (deliver exit-signal ex))))))
                            ([msg ack]
                             (thread/execute exec-handler
-                              (try
-                                (handler msg ack)
-                                (catch Throwable ex
-                                  (log :error ::handler-exception {:ex (Throwable->map ex)})
-                                  (deliver exit-signal ex)))))))]
+                              (when-not (realized? exit-signal)
+                                (try
+                                  (handler msg ack)
+                                  (catch Throwable ex
+                                    (log :error ::handler-exception {:ex (Throwable->map ex)})
+                                    (deliver exit-signal ex))))))))]
                (deliver exit-signal ret))
              (catch Throwable ex
                (deliver exit-signal ex)))))

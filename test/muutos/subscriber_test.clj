@@ -20,7 +20,7 @@
            (java.security SecureRandom)
            (java.time Duration Instant)
            (java.util Arrays)
-           (java.util.concurrent ArrayBlockingQueue BlockingQueue ExecutorService RejectedExecutionException SynchronousQueue TimeUnit)))
+           (java.util.concurrent ArrayBlockingQueue BlockingQueue ExecutorService LinkedBlockingQueue RejectedExecutionException SynchronousQueue TimeUnit)))
 
 (set! *warn-on-reflection* true)
 
@@ -220,6 +220,59 @@
 
         (is (match? (message "prefix" "message-1") (poll q)))
 
+        (is (match? commit (poll q)))))))
+
+(deftest ^:integration handler-throws-defuse-handler
+  (let [q (LinkedBlockingQueue.)
+        ;; The work queue has enough room for three transactional messages.
+        work-queue (ArrayBlockingQueue. 9 true)
+        executor (thread/executor
+                   :core-pool-size 1
+                   :max-pool-size 1
+                   :rejection-policy (thread/flow-control-policy work-queue)
+                   :work-queue work-queue)]
+
+    (with-open [_slot (replication-slot "s")
+                client (test-client)]
+
+      (let [handler (fn handle
+                      ([{:keys [type content] :as msg}]
+                       ;; Throw on message-2.
+                       (if (and (= :message type) (= "message-2" (utf8-str content)))
+                         (throw (ex-info "Boom!" msg))
+                         (BlockingQueue/.put q msg)))
+                      ([msg ack]
+                       (handle msg)
+                       (ack)))]
+
+        (with-open [sub (connect "s" :executor executor :handler handler)]
+          (emit-message client "prefix" "message-1")
+          (emit-message client "prefix" "message-2")
+          (emit-message client "prefix" "message-3")
+
+          (is (match? begin (poll q)))
+          (is (match? (message "prefix" "message-1") (poll q)))
+          (is (match? commit (poll q)))
+
+          (is (match? begin (poll q)))
+          ;; The subscriber exits when the handler throws on message-2.
+          (is (thrown-match? ExceptionInfo {:type :message} (deref sub 5000 false))))
+
+        ;; Muutos did not keep feeding the queue with logical replication
+        ;; messages after the handler for message-2 threw.
+        (BlockingQueue/.put q ::sentinel)
+        (is (identical? ::sentinel (poll q)))
+        (is (BlockingQueue/.isEmpty q)))
+
+      ;; The next subscriber that connects to the same slot gets message-2,
+      ;; because the first subscriber did not successfully handle it.
+      (with-open [_sub (connect "s" :handler (q-handler q))]
+        (is (match? begin (poll q)))
+        (is (match? (message "prefix" "message-2") (poll q)))
+        (is (match? commit (poll q)))
+
+        (is (match? begin (poll q)))
+        (is (match? (message "prefix" "message-3") (poll q)))
         (is (match? commit (poll q)))))))
 
 (deftest ^:integration handler-throws-msg-pre-ack
