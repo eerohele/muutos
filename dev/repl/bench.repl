@@ -216,7 +216,7 @@
 (println "muutos with connection pool (with contention)")
 (->
   (concurrently {:threads 1000}
-    (with-open [pg (pool/lease pool)]
+    (with-open [pg (pool/borrow pool)]
       (assert (= [{:release_year 2008
                    :length 170
                    :language "German"
@@ -323,7 +323,7 @@
 (println "muutos prepare & pool (with contention)")
 (->
   (concurrently {:threads 1000}
-    (assert (= films (with-open [pg (pool/lease pool)]
+    (assert (= films (with-open [pg (pool/borrow pool)]
                        (into [] (film-by-id pg (int 1)))))))
   (bench/quick-bench)
   (allocated-bytes))
