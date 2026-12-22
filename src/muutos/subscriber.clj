@@ -303,12 +303,14 @@
                               (try
                                 (handler msg)
                                 (catch Throwable ex
+                                  (log :error ::handler-exception {:ex (Throwable->map ex)})
                                   (deliver exit-signal ex)))))
                            ([msg ack]
                             (thread/execute exec-handler
                               (try
                                 (handler msg ack)
                                 (catch Throwable ex
+                                  (log :error ::handler-exception {:ex (Throwable->map ex)})
                                   (deliver exit-signal ex)))))))]
                (deliver exit-signal ret))
              (catch Throwable ex
