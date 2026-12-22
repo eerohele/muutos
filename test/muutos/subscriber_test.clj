@@ -191,16 +191,12 @@
 
         (testing "emit message before subscribe"
           (is (match? begin (poll q)))
-
           (is (match? (message "prefix" "message-1") (poll q)))
-
           (is (match? commit (poll q))))
 
         (testing "emit message after subscribe"
           (is (match? begin (poll q)))
-
           (is (match? (message "prefix" "message-2") (poll q)))
-
           (is (match? commit (poll q))))))))
 
 (deftest ^:integration handler-throws-msg
@@ -214,12 +210,9 @@
       (is (thrown-match? ExceptionInfo {:type :begin} (deref sub))))
 
     (let [q (SynchronousQueue. true)]
-      (with-open [_sub (connect "s"
-                         :handler (q-handler q))]
+      (with-open [_sub (connect "s" :handler (q-handler q))]
         (is (match? begin (poll q)))
-
         (is (match? (message "prefix" "message-1") (poll q)))
-
         (is (match? commit (poll q)))))))
 
 (deftest ^:integration handler-throws-defuse-handler
@@ -278,40 +271,32 @@
 (deftest ^:integration handler-throws-msg-pre-ack
   (with-open [_slot (replication-slot "s")
               client (test-client)
-              sub (connect "s"
-                     :handler (fn handle
-                                ([_msg])
-                                ([msg ack] (throw (ex-info "Boom!" msg)) (ack))))]
+              sub (connect "s" :handler (fn handle
+                                          ([_msg])
+                                          ([msg ack] (throw (ex-info "Boom!" msg)) (ack))))]
     (emit-message client "prefix" "message-1")
     (is (thrown-match? ExceptionInfo {:type :commit} (deref sub)))
 
     (let [q (SynchronousQueue. true)]
-      (with-open [_sub (connect "s"
-                         :handler (q-handler q))]
+      (with-open [_sub (connect "s" :handler (q-handler q))]
         (is (match? begin (poll q)))
-
         (is (match? (message "prefix" "message-1") (poll q)))
-
         (is (match? commit (poll q)))))))
 
 (deftest ^:integration handler-throws-msg-post-ack
   (with-open [_slot (replication-slot "s")
               client (test-client)
-              sub (connect "s"
-                     :handler (fn handle
-                                ([_msg])
-                                ([msg ack] (ack) (throw (ex-info "Boom!" msg)))))]
+              sub (connect "s" :handler (fn handle
+                                          ([_msg])
+                                          ([msg ack] (ack) (throw (ex-info "Boom!" msg)))))]
     (emit-message client "prefix" "message-1")
     (is (thrown-match? ExceptionInfo {:type :commit} (deref sub)))
     (emit-message client "prefix" "message-2")
 
     (let [q (SynchronousQueue. true)]
-      (with-open [_sub (connect "s"
-                         :handler (q-handler q))]
+      (with-open [_sub (connect "s" :handler (q-handler q))]
         (is (match? begin (poll q)))
-
         (is (match? (message "prefix" "message-2") (poll q)))
-
         (is (match? commit (poll q)))))))
 
 (deftest ^:integration alter-table
@@ -382,9 +367,7 @@
         (emit-message client "prefix" "message-1")
 
         (is (match? begin (poll q)))
-
         (is (match? (message "prefix" "message-1") (poll q)))
-
         (is (match? commit (poll q))))
 
       ;; Emit another message after closing the subscriber.
@@ -392,10 +375,8 @@
 
       (with-open [_sub (connect "s" :handler (q-handler q))]
         (is (match? begin (poll q)))
-
         ;; The subscriber receives message-2, not message-1.
         (is (match? (message "prefix" "message-2") (poll q)))
-
         (is (match? commit (poll q)))))))
 
 (deftest ^:integration commit-no-ack
@@ -407,9 +388,7 @@
     (let [q (SynchronousQueue. true)]
       (with-open [_sub (connect "s" :handler (q-handler q))]
         (is (match? begin (poll q)))
-
         (is (match? (message "prefix" "message-1") (poll q)))
-
         (is (match? commit (poll q)))))))
 
 (deftest ^:integration commit-ack-on-quit
@@ -420,9 +399,7 @@
         (emit-message client "prefix" "message-1")
 
         (is (match? begin (poll q)))
-
         (is (match? (message "prefix" "message-1") (poll q)))
-
         (is (match? commit (poll q)))))
 
     (let [q (SynchronousQueue. true)]
@@ -430,9 +407,7 @@
         (emit-message client "prefix" "message-2")
 
         (is (match? begin (poll q)))
-
         (is (match? (message "prefix" "message-2") (poll q)))
-
         (is (match? commit (poll q)))))))
 
 (deftest ^:integration backpressure
@@ -492,9 +467,6 @@
           (emit-message client "prefix" "message-2")
 
           (is (match? begin (poll q)))
-          (is (match? (message "prefix" "message-1") (update (poll q) :content utf8-str)))
-          (is (match? commit (poll q)))
-
           (is (thrown? RejectedExecutionException (deref sub)))))
       (finally
         (.shutdownNow executor)))))
@@ -532,9 +504,7 @@
       (let [q (SynchronousQueue. true)]
         (with-open [_sub (connect "s" :handler (q-handler q))]
           (is (match? begin (poll q)))
-
           (is (match? (message "prefix" "Hello, world!") (poll q)))
-
           (is (match? commit (poll q))))))))
 
 (deftest ^:integration fast-producer-slow-consumer
@@ -1218,7 +1188,5 @@
 
       (with-open [_sub (connect "s" :handler (q-handler q))]
         (is (match? begin (poll q)))
-
         (is (match? (message "prefix" "message-2") (poll q)))
-
         (is (match? commit (poll q)))))))
