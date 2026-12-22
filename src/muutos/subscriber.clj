@@ -9,7 +9,7 @@
             [muutos.impl.subscriber :as impl]
             [muutos.impl.thread :as thread]
             [muutos.sql-client :as sql-client])
-  (:import (clojure.lang IDeref IPending)
+  (:import (clojure.lang IBlockingDeref IDeref IPending)
            (java.lang AutoCloseable)
            (java.net SocketException)
            (java.time Duration)
@@ -377,6 +377,15 @@
           IDeref
           (deref [this]
             (let [ret-or-ex (deref exit-signal)]
+              (if (instance? Throwable ret-or-ex)
+                (do
+                  (AutoCloseable/.close this)
+                  (throw ret-or-ex))
+                ret-or-ex)))
+
+          IBlockingDeref
+          (deref [this ms timeout-value]
+            (let [ret-or-ex (deref exit-signal ms timeout-value)]
               (if (instance? Throwable ret-or-ex)
                 (do
                   (AutoCloseable/.close this)
