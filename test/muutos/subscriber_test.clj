@@ -94,15 +94,23 @@
 (defn int64? [x] (instance? Long x))
 (defn int32? [x] (instance? Integer x))
 
+(defn utf8-str [x]
+  (if (bytes? x)
+    (String. ^bytes x StandardCharsets/UTF_8)
+    x))
+
 (defn poll
   ([q] (poll q 5 :seconds))
   ([q amount] (poll q amount :seconds))
   ([q amount unit]
-   (BlockingQueue/.poll q amount
-     (case unit
-       :millis TimeUnit/MILLISECONDS
-       :seconds TimeUnit/SECONDS
-       :minutes TimeUnit/MINUTES))))
+   (let [{:keys [type] :as msg} (BlockingQueue/.poll q amount
+                                  (case unit
+                                    :millis TimeUnit/MILLISECONDS
+                                    :seconds TimeUnit/SECONDS
+                                    :minutes TimeUnit/MINUTES))]
+     (cond-> msg
+       (= :message type)
+       (update :content utf8-str)))))
 
 (defn q-handler [q]
   (fn handle
@@ -111,9 +119,6 @@
     ([msg ack]
      (handle msg)
      (ack))))
-
-(defn utf8-str [^bytes bs]
-  (some-> bs (String. StandardCharsets/UTF_8)))
 
 (deftest ^:integration no-slot
   (is (thrown-match? ExceptionInfo {:cause :undefined-object
@@ -187,16 +192,14 @@
         (testing "emit message before subscribe"
           (is (match? begin (poll q)))
 
-          (is (match? (message "prefix" "message-1")
-                (update (poll q) :content utf8-str)))
+          (is (match? (message "prefix" "message-1") (poll q)))
 
           (is (match? commit (poll q))))
 
         (testing "emit message after subscribe"
           (is (match? begin (poll q)))
 
-          (is (match? (message "prefix" "message-2")
-                (update (poll q) :content utf8-str)))
+          (is (match? (message "prefix" "message-2") (poll q)))
 
           (is (match? commit (poll q))))))))
 
@@ -204,19 +207,18 @@
   (with-open [_slot (replication-slot "s")
               client (test-client)
               sub (connect "s"
-                     :handler (fn handle
-                                ([msg] (throw (ex-info "Boom!" msg)))
-                                ([msg _ack] (handle msg))))]
+                    :handler (fn handle
+                               ([msg] (throw (ex-info "Boom!" msg)))
+                               ([msg _ack] (handle msg))))]
     (emit-message client "prefix" "message-1")
     (is (thrown-match? ExceptionInfo {:type :begin} (deref sub)))
 
     (let [q (SynchronousQueue. true)]
       (with-open [_sub (connect "s"
-                        :handler (q-handler q))]
+                         :handler (q-handler q))]
         (is (match? begin (poll q)))
 
-          (is (match? (message "prefix" "message-1")
-                (update (poll q) :content utf8-str)))
+        (is (match? (message "prefix" "message-1") (poll q)))
 
         (is (match? commit (poll q)))))))
 
@@ -235,8 +237,7 @@
                          :handler (q-handler q))]
         (is (match? begin (poll q)))
 
-        (is (match? (message "prefix" "message-1")
-              (update (poll q) :content utf8-str)))
+        (is (match? (message "prefix" "message-1") (poll q)))
 
         (is (match? commit (poll q)))))))
 
@@ -256,8 +257,7 @@
                          :handler (q-handler q))]
         (is (match? begin (poll q)))
 
-        (is (match? (message "prefix" "message-2")
-              (update (poll q) :content utf8-str)))
+        (is (match? (message "prefix" "message-2") (poll q)))
 
         (is (match? commit (poll q)))))))
 
@@ -330,8 +330,7 @@
 
         (is (match? begin (poll q)))
 
-        (is (match? (message "prefix" "message-1")
-              (update (poll q) :content utf8-str)))
+        (is (match? (message "prefix" "message-1") (poll q)))
 
         (is (match? commit (poll q))))
 
@@ -342,8 +341,7 @@
         (is (match? begin (poll q)))
 
         ;; The subscriber receives message-2, not message-1.
-        (is (match? (message "prefix" "message-2")
-              (update (poll q) :content utf8-str)))
+        (is (match? (message "prefix" "message-2") (poll q)))
 
         (is (match? commit (poll q)))))))
 
@@ -357,8 +355,7 @@
       (with-open [_sub (connect "s" :handler (q-handler q))]
         (is (match? begin (poll q)))
 
-        (is (match? (message "prefix" "message-1")
-              (update (poll q) :content utf8-str)))
+        (is (match? (message "prefix" "message-1") (poll q)))
 
         (is (match? commit (poll q)))))))
 
@@ -371,8 +368,7 @@
 
         (is (match? begin (poll q)))
 
-        (is (match? (message "prefix" "message-1")
-              (update (poll q) :content utf8-str)))
+        (is (match? (message "prefix" "message-1") (poll q)))
 
         (is (match? commit (poll q)))))
 
@@ -382,8 +378,7 @@
 
         (is (match? begin (poll q)))
 
-        (is (match? (message "prefix" "message-2")
-              (update (poll q) :content utf8-str)))
+        (is (match? (message "prefix" "message-2") (poll q)))
 
         (is (match? commit (poll q)))))))
 
@@ -413,11 +408,11 @@
         (emit-message client "prefix" "message-2")
 
         (is (match? begin (poll q)))
-        (is (match? (message "prefix" "message-1") (update (poll q) :content utf8-str)))
+        (is (match? (message "prefix" "message-1") (poll q)))
         (is (match? commit (poll q)))
 
         (is (match? begin (poll q)))
-        (is (match? (message "prefix" "message-2") (update (poll q) :content utf8-str)))
+        (is (match? (message "prefix" "message-2") (poll q)))
         (is (match? commit (poll q))))
       (finally
         (.shutdownNow executor)))))
@@ -485,8 +480,7 @@
         (with-open [_sub (connect "s" :handler (q-handler q))]
           (is (match? begin (poll q)))
 
-          (is (match? (message "prefix" "Hello, world!")
-                (doto (update (poll q) :content utf8-str) prn)))
+          (is (match? (message "prefix" "Hello, world!") (poll q)))
 
           (is (match? commit (poll q))))))))
 
@@ -815,8 +809,7 @@
 
           ;; The first message the subscriber gets is message-2. If we didn't
           ;; specify :start-lsn, it would be message-1
-          (is (match? (message "prefix" "message-2")
-                (update (poll q) :content utf8-str)))
+          (is (match? (message "prefix" "message-2") (poll q)))
 
           (is (match? commit (poll q))))))))
 
@@ -1166,15 +1159,13 @@
       (with-open [_sub (connect "s" :handler (q-handler q))]
         (emit-message client "prefix" "message-1" :transactional? false)
 
-        (is (match? (message "prefix" "message-1" :flags #{})
-              (update (poll q) :content utf8-str))))
+        (is (match? (message "prefix" "message-1" :flags #{}) (poll q))))
 
       (emit-message client "prefix" "message-2" :transactional? true)
 
       (with-open [_sub (connect "s" :handler (q-handler q))]
         (is (match? begin (poll q)))
 
-        (is (match? (message "prefix" "message-2")
-              (update (poll q) :content utf8-str)))
+        (is (match? (message "prefix" "message-2") (poll q)))
 
         (is (match? commit (poll q)))))))
