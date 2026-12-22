@@ -204,14 +204,14 @@
           (is (match? commit (poll q))))))))
 
 (deftest ^:integration handler-throws-msg
-  (with-open [_slot (replication-slot "s")
-              client (test-client)
-              sub (connect "s"
-                    :handler (fn handle
-                               ([msg] (throw (ex-info "Boom!" msg)))
-                               ([msg _ack] (handle msg))))]
-    (emit-message client "prefix" "message-1")
-    (is (thrown-match? ExceptionInfo {:type :begin} (deref sub)))
+  (with-open [_slot (replication-slot "s")]
+    (with-open [client (test-client)
+                sub (connect "s"
+                      :handler (fn handle
+                                 ([msg] (throw (ex-info "Boom!" msg)))
+                                 ([msg _ack] (handle msg))))]
+      (emit-message client "prefix" "message-1")
+      (is (thrown-match? ExceptionInfo {:type :begin} (deref sub))))
 
     (let [q (SynchronousQueue. true)]
       (with-open [_sub (connect "s"
