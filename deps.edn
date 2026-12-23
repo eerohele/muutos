@@ -7,7 +7,7 @@
                               org.clojure/data.json {:mvn/version "2.5.2"}
                               org.clojure/test.check {:mvn/version "1.1.3"}
                               org.clojure/core.async {:mvn/version "1.10.874-alpha3"}
-                              com.github.seancorfield/honeysql {:git/url "https://github.com/seancorfield/honeysql.git" :git/sha "b369a15ecebe6639ea4007bf06ef5488c1582e4b"}
+                              com.github.seancorfield/honeysql {:git/url "https://github.com/seancorfield/honeysql.git" :git/sha "4a0ea26289f8c10f83ac45dbe270b4da6f9902f8"}
                               nubank/matcher-combinators {:mvn/version "3.11.1"}
                               org.pastalab.fray/fray-core {:mvn/version "0.9.3"}
                               org.pastalab.fray/fray-runtime {:mvn/version "0.9.3"}
@@ -16,7 +16,7 @@
                               org.pastalab.fray.instrumentation/fray-instrumentation-jdk {:mvn/version "0.9.3"}
                               lambdaisland/kaocha {:mvn/version "1.91.1392"}
                               org.clojure/tools.logging {:mvn/version "1.3.2"}
-                              ch.qos.logback/logback-classic {:mvn/version "1.6.9"}
+                              ch.qos.logback/logback-classic {:mvn/version "1.6.10"}
                               com.cognitect/transcriptor {:mvn/version "0.1.5"}
                               clj-kondo/clj-kondo {:mvn/version "2026.12.07"}
                               com.github.netcrusherorg/netcrusher-core {:mvn/version "0.10"}}}
@@ -26,7 +26,7 @@
                                 org.postgresql/postgresql {:mvn/version "42.7.15"}
                                 criterium/criterium {:mvn/version "0.4.6"}
                                 com.clojure-goes-fast/clj-async-profiler {:mvn/version "2.0.0-beta1"}
-                                com.github.igrishaev/pg2-core {:mvn/version "0.1.53"}
+                                com.github.igrishaev/pg2-core {:mvn/version "0.1.54"}
                                 com.zaxxer/HikariCP {:mvn/version "7.1.0"}}
                    :jvm-opts ["-Djavax.net.ssl.trustStore=dev/jks/dev.jks"
                               "-Djavax.net.ssl.trustStorePassword=muutos"
