@@ -365,12 +365,12 @@
 
                 (log :info ::last-flushed-lsn {:lsn (lsn->hex-string (-> lsn-flush-state deref :flushed-lsn))})
 
+                (when-not (realized? exit-signal)
+                  (deliver exit-signal :ok))
+
                 (FutureTask/.cancel task true)
                 (AutoCloseable/.close connection)
                 (AutoCloseable/.close sql-client)
-
-                (when-not (realized? exit-signal)
-                  (deliver exit-signal :ok))
 
                 (AtomicReference/.set closed? true))))
 
