@@ -57,6 +57,8 @@ All notable changes to this project will be documented in this file. This change
 
   Prior to this change, Muutos used the default connect timeout for sockets, which was infinity.
 
+- Fix a bug where the subscriber would call the handler function after exiting, despite the handler function throwing exceptions, potentially causing dropped messages
+
 - Add a connection pool (see the `muutos.pool` namespace and [docs](https://github.com/eerohele/muutos/blob/main/docs/INDEX.md#using-connection-pooling)).
 
 - Fix binary encoding of unbounded ranges (e.g. `int8range`)
