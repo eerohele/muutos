@@ -125,6 +125,15 @@
   (ExecutorService/.shutdown executor)
   (ExecutorService/.awaitTermination executor 30 TimeUnit/SECONDS))
 
+(defmacro ^:private with-lock
+  [lock & body]
+  `(let [lock# ~lock]
+     (.lock lock#)
+     (try
+       (do ~@body)
+       (finally
+         (.unlock lock#)))))
+
 (defn connect
   "Given the name of a logical replication slot (ident or string) and options,
   subscribe to a PostgreSQL logical replication stream.
@@ -258,6 +267,7 @@
                                        options)
         connection (connection/open (assoc options :application_name "Muutos Subscriber"))
         reentrant-lock (ReentrantLock.)
+        handler-lock (ReentrantLock.)
         closed? (AtomicReference. false)
         lsn-flush-state (atom {:unflushed-lsn nil :flushed-lsn start-lsn})
         exec-handler (or executor (flow-controlling-executor))
@@ -297,25 +307,28 @@
                           :sql-client sql-client
                           :key-fn key-fn
                           :ack-fn (fn [lsn]
-                                    (when-not (realized? exit-signal)
-                                      (swap! lsn-flush-state assoc :unflushed-lsn lsn)))}
+                                    (with-lock handler-lock
+                                      (when-not (realized? exit-signal)
+                                        (swap! lsn-flush-state assoc :unflushed-lsn lsn))))}
                          (fn
                            ([msg]
                             (thread/execute exec-handler
-                              (when-not (realized? exit-signal)
-                                (try
-                                  (handler msg)
-                                  (catch Throwable ex
-                                    (deliver exit-signal ex)
-                                    (log :error ::handler-exception {:ex (Throwable->map ex)}))))))
+                              (with-lock handler-lock
+                                (when-not (realized? exit-signal)
+                                  (try
+                                    (handler msg)
+                                    (catch Throwable ex
+                                      (deliver exit-signal ex)
+                                      (log :error ::handler-exception {:ex (Throwable->map ex)})))))))
                            ([msg ack]
                             (thread/execute exec-handler
-                              (when-not (realized? exit-signal)
-                                (try
-                                  (handler msg ack)
-                                  (catch Throwable ex
-                                    (deliver exit-signal ex)
-                                    (log :error ::handler-exception {:ex (Throwable->map ex)}))))))))]
+                              (with-lock handler-lock
+                                (when-not (realized? exit-signal)
+                                  (try
+                                    (handler msg ack)
+                                    (catch Throwable ex
+                                      (deliver exit-signal ex)
+                                      (log :error ::handler-exception {:ex (Throwable->map ex)})))))))))]
                (deliver exit-signal ret))
              (catch Throwable ex
                (deliver exit-signal ex)))))
